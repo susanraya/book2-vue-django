@@ -2,6 +2,292 @@
 openapi: 3.1.0
 info:
   title: book2 vue django
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /api/auth/signin:
+    post:
+      summary: Verify credentials and start a session; returns an opaque token in
+        the body. Wrong email or password returns a single ge
+      description: Verify credentials and start a session; returns an opaque token
+        in the body. Wrong email or password returns a single generic message.
+      operationId: post_api_auth_signin
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email, password }'
+      responses:
+        '200':
+          description: '200 { token, user: { id, email } } or 401 { error: invalid
+            credentials }'
+  /api/auth/signout:
+    post:
+      summary: End the current session by revoking the opaque token on the server.
+      description: End the current session by revoking the opaque token on the server.
+      operationId: post_api_auth_signout
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: empty
+      responses:
+        '200':
+          description: '204'
+      security:
+      - bearerAuth: []
+  /api/auth/signup:
+    post:
+      summary: Create an account with email and password; rejects duplicate email,
+        missing fields or malformed email. Password stored o
+      description: Create an account with email and password; rejects duplicate email,
+        missing fields or malformed email. Password stored only as a hash.
+      operationId: post_api_auth_signup
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email, password }'
+      responses:
+        '200':
+          description: 201 { id, email } or 400 { error }
+  /api/books/{id}:
+    patch:
+      summary: Edit title/author (both required when present) and/or toggle is_read.
+        Not-owned book returns 404.
+      description: Edit title/author (both required when present) and/or toggle is_read.
+        Not-owned book returns 404.
+      operationId: patch_api_books_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ title?, author?, is_read? }'
+      responses:
+        '200':
+          description: 200 { id, title, author, is_read } or 400/404 { error }
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Permanently delete a book (confirmation handled in the UI). Not-owned
+        book returns 404.
+      description: Permanently delete a book (confirmation handled in the UI). Not-owned
+        book returns 404.
+      operationId: delete_api_books_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '204 or 404 { error: not found }'
+      security:
+      - bearerAuth: []
+  /api/shelves:
+    get:
+      summary: List the signed-in user's shelves; empty list for a new user.
+      description: List the signed-in user's shelves; empty list for a new user.
+      operationId: get_api_shelves
+      parameters: []
+      responses:
+        '200':
+          description: 200 [ { id, name, book_count } ]
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create a shelf with a 1-100 character name unique to the user; duplicate
+        returns 'name is taken'.
+      description: Create a shelf with a 1-100 character name unique to the user;
+        duplicate returns 'name is taken'.
+      operationId: post_api_shelves
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ name }'
+      responses:
+        '200':
+          description: '201 { id, name } or 400 { error } or 409 { error: name is
+            taken }'
+      security:
+      - bearerAuth: []
+  /api/shelves/{id}:
+    patch:
+      summary: Rename a shelf, re-checking length and per-user uniqueness. Not-owned
+        shelf returns 404.
+      description: Rename a shelf, re-checking length and per-user uniqueness. Not-owned
+        shelf returns 404.
+      operationId: patch_api_shelves_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ name }'
+      responses:
+        '200':
+          description: 200 { id, name } or 400/404/409 { error }
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Permanently delete a shelf and all its books (confirmation handled
+        in the UI). Not-owned shelf returns 404.
+      description: Permanently delete a shelf and all its books (confirmation handled
+        in the UI). Not-owned shelf returns 404.
+      operationId: delete_api_shelves_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '204 or 404 { error: not found }'
+      security:
+      - bearerAuth: []
+  /api/shelves/{id}/books:
+    get:
+      summary: List a shelf's books newest-first with title, author and read status.
+        Not-owned shelf returns 404.
+      description: List a shelf's books newest-first with title, author and read status.
+        Not-owned shelf returns 404.
+      operationId: get_api_shelves_id_books
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 200 [ { id, title, author, is_read, created_at } ] or 404
+      security:
+      - bearerAuth: []
+    post:
+      summary: Add a book with required title and author, defaulting is_read false.
+        Returns 'shelf is full' when at MAX_BOOKS_PER_SHELF
+      description: Add a book with required title and author, defaulting is_read false.
+        Returns 'shelf is full' when at MAX_BOOKS_PER_SHELF.
+      operationId: post_api_shelves_id_books
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ title, author }'
+      responses:
+        '200':
+          description: '201 { id, title, author, is_read } or 400 { error } or 404
+            or 409 { error: shelf is full }'
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    users:
+      type: object
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        password_hash:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - email
+      - password_hash
+      - created_at
+    auth_tokens:
+      type: object
+      properties:
+        id:
+          type: string
+        key:
+          type: string
+        user_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - key
+      - user_id
+      - created_at
+    shelves:
+      type: object
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - name
+      - created_at
+    books:
+      type: object
+      properties:
+        id:
+          type: string
+        shelf_id:
+          type: string
+        title:
+          type: string
+        author:
+          type: string
+        is_read:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - shelf_id
+      - title
+      - author
+      - is_read
+      - created_at
