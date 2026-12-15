@@ -28,3 +28,9 @@ PASSWORD_REQUIRED = {
     "code": "password_required",
     "message": "Password is required.",
 }
+
+INVALID_CREDENTIALS = {
+    "status": 401,
+    "code": "invalid_credentials",
+    "message": "Incorrect email or password.",
+}

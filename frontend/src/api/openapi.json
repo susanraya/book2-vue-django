@@ -5,12 +5,66 @@
         "version": "1.0.0"
     },
     "paths": {
+        "/api/auth/signin": {
+            "post": {
+                "operationId": "post_api_auth_signin",
+                "description": "POST: Verify credentials and start a session; returns an opaque token in the body. Wrong email or password returns a single generic message.",
+                "tags": [
+                    "signin"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SignInRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SignInRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SignInRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SignInResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorOut"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/auth/signup": {
             "post": {
                 "operationId": "post_api_auth_signup",
                 "description": "POST: Create an account with email and password; rejects duplicate email, missing fields or malformed email. Password stored only as a hash.",
                 "tags": [
-                    "api"
+                    "signup"
                 ],
                 "requestBody": {
                     "content": {
@@ -86,6 +140,35 @@
                 "required": [
                     "code",
                     "message"
+                ]
+            },
+            "SignInRequest": {
+                "type": "object",
+                "description": "POST /api/auth/signin request body.",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "password": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "email",
+                    "password"
+                ]
+            },
+            "SignInResponse": {
+                "type": "object",
+                "description": "POST /api/auth/signin 200 response: the opaque session token.",
+                "properties": {
+                    "token": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "token"
                 ]
             },
             "SignupRequest": {

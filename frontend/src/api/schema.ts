@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/auth/signin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description POST: Verify credentials and start a session; returns an opaque token in the body. Wrong email or password returns a single generic message. */
+        post: operations["post_api_auth_signin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/signup": {
         parameters: {
             query?: never;
@@ -30,6 +47,16 @@ export interface components {
             code: string;
             message: string;
         };
+        /** @description POST /api/auth/signin request body. */
+        SignInRequest: {
+            /** Format: email */
+            email: string;
+            password: string;
+        };
+        /** @description POST /api/auth/signin 200 response: the opaque session token. */
+        SignInResponse: {
+            token: string;
+        };
         /** @description POST /api/auth/signup request body. */
         SignupRequest: {
             /** Format: email */
@@ -50,6 +77,39 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    post_api_auth_signin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SignInRequest"];
+                "multipart/form-data": components["schemas"]["SignInRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInResponse"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     post_api_auth_signup: {
         parameters: {
             query?: never;

@@ -1,10 +1,11 @@
 <script setup>
-import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from "vue";
+import { ref, reactive, computed, onMounted, nextTick } from "vue";
 import { Button, Input, Label } from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { api } from "@/api/client";
+import { setSessionToken } from "@/lib/api";
 
 const { IconX, IconAlertCircle, IconCheckCircle } = Icons;
 const navigate = useNavigate();
@@ -58,12 +59,8 @@ const doneMode = ref("signin");
 const showNotice = ref(true);
 const mounted = ref(false);
 
-let timer = null;
 onMounted(() => {
   mounted.value = true;
-});
-onUnmounted(() => {
-  if (timer) clearTimeout(timer);
 });
 
 const spines = [
@@ -167,19 +164,25 @@ async function submit() {
     return;
   }
 
-  timer = setTimeout(() => {
-    const known = registered.value.includes(addr.toLowerCase());
-    if (known && password.value.length >= 8) {
+  try {
+    const { data, error } = await api.POST("/api/auth/signin", {
+      body: { email: addr, password: password.value },
+    });
+    if (data) {
+      setSessionToken(data.token);
       doneAs.value = addr;
       doneMode.value = "signin";
       status.value = "success";
     } else {
       attempts.value += 1;
       status.value = "idle";
-      errors.form = "That email and password do not match an account.";
+      errors.form = error?.message || "That email and password do not match an account.";
       focusField("password");
     }
-  }, 700);
+  } catch {
+    status.value = "idle";
+    errors.form = "Something went wrong talking to the server. Try again.";
+  }
 }
 
 function startOver() {

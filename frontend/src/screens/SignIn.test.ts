@@ -3,6 +3,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "@/api/client";
+import { getSessionToken } from "@/lib/api";
 
 import SignIn from "./SignIn.vue";
 
@@ -36,6 +37,7 @@ function uniquePassword() {
 
 beforeEach(() => {
   vi.mocked(api.POST).mockReset();
+  window.localStorage.clear();
 });
 
 describe("SignIn - create account", () => {
@@ -145,5 +147,72 @@ describe("SignIn - create account", () => {
 
     expect(wrapper.text()).toContain("Enter a complete email address.");
     expect(wrapper.text()).not.toContain("Account created");
+  });
+});
+
+describe("SignIn - sign in", () => {
+  it("[AC-004] signs in and stores the session on success", async () => {
+    const addr = `member-${crypto.randomUUID()}@example.com`;
+    const password = uniquePassword();
+    const token = crypto.randomUUID();
+    vi.mocked(api.POST).mockResolvedValue({
+      data: { token },
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+
+    const wrapper = await mountSignIn();
+
+    await wrapper.find("#email").setValue(addr);
+    await wrapper.find("#password").setValue(password);
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(api.POST).toHaveBeenCalledWith("/api/auth/signin", {
+      body: { email: addr, password },
+    });
+    expect(wrapper.text()).toContain("Signed in");
+    expect(wrapper.text()).toContain(addr);
+    expect(getSessionToken()).toBe(token);
+  });
+
+  it("[AC-005] shows a single generic invalid-credentials message on failure, without revealing the email", async () => {
+    const addr = `wrong-${crypto.randomUUID()}@example.com`;
+    const password = uniquePassword();
+    vi.mocked(api.POST).mockResolvedValue({
+      data: undefined,
+      error: {
+        code: "invalid_credentials",
+        message: "That email and password do not match an account.",
+      },
+      response: { status: 401 } as Response,
+    } as never);
+
+    const wrapper = await mountSignIn();
+
+    await wrapper.find("#email").setValue(addr);
+    await wrapper.find("#password").setValue(password);
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("That email and password do not match an account.");
+    expect(wrapper.text()).not.toContain("Signed in");
+    expect(wrapper.text()).not.toMatch(/registered|does not exist|no account/i);
+    expect(getSessionToken()).toBeNull();
+  });
+
+  it("[AC-006] offers no password-reset or verification-email option anywhere on the screen", async () => {
+    const wrapper = await mountSignIn();
+
+    const html = wrapper.html();
+    expect(html).not.toMatch(/reset.{0,20}password|forgot.{0,20}password.{0,30}(link|reset)/i);
+    expect(wrapper.findAll("a, button").length).toBeGreaterThan(0);
+    for (const el of [...wrapper.findAll("a"), ...wrapper.findAll("button")]) {
+      const text = el.text().toLowerCase();
+      expect(text).not.toContain("reset");
+      expect(text).not.toContain("verify");
+      expect(text).not.toContain("verification");
+    }
+    expect(wrapper.text()).toContain("This version sends no email, so there is no reset link.");
   });
 });

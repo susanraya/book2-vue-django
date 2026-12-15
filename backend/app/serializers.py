@@ -21,3 +21,16 @@ class SignupResponse(serializers.Serializer):
     """POST /api/auth/signup 201 response: the account that was created."""
 
     email = serializers.EmailField()
+
+
+class SignInRequest(serializers.Serializer):
+    """POST /api/auth/signin request body."""
+
+    email = serializers.EmailField()
+    password = serializers.CharField()
+
+
+class SignInResponse(serializers.Serializer):
+    """POST /api/auth/signin 200 response: the opaque session token."""
+
+    token = serializers.CharField()

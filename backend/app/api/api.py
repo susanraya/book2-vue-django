@@ -6,7 +6,9 @@ Every view is a stub returning a placeholder. The shape comes from the approved
 API spec; the behaviour does not exist yet.
 """
 
-from django.contrib.auth.hashers import make_password
+import secrets
+
+from django.contrib.auth.hashers import check_password, make_password
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import api_view
@@ -17,10 +19,17 @@ from app.errors import (
     EMAIL_ALREADY_REGISTERED,
     EMAIL_INVALID,
     EMAIL_REQUIRED,
+    INVALID_CREDENTIALS,
     PASSWORD_REQUIRED,
 )
-from app.models import User
-from app.serializers import ErrorOut, SignupRequest, SignupResponse
+from app.models import AuthToken, User
+from app.serializers import (
+    ErrorOut,
+    SignInRequest,
+    SignInResponse,
+    SignupRequest,
+    SignupResponse,
+)
 from app.stubs import not_implemented
 
 
@@ -63,13 +72,29 @@ def api_auth_signup(request: Request) -> Response:
 @extend_schema(
     methods=["POST"],
     operation_id="post_api_auth_signin",
-    request=OpenApiTypes.OBJECT,
-    responses=OpenApiTypes.OBJECT,
+    request=SignInRequest,
+    responses={200: SignInResponse, 401: ErrorOut},
 )
 @api_view(["POST"])
 def api_auth_signin(request: Request) -> Response:
     """POST: Verify credentials and start a session; returns an opaque token in the body. Wrong email or password returns a single generic message."""
-    return Response(not_implemented(request, "/api/auth/signin"))
+    serializer = SignInRequest(data=request.data)
+    if not serializer.is_valid():
+        return _error_response(INVALID_CREDENTIALS)
+
+    email = serializer.validated_data["email"]
+    pw = serializer.validated_data["password"]
+
+    try:
+        user = User.objects.get(email__iexact=email)
+    except User.DoesNotExist:
+        return _error_response(INVALID_CREDENTIALS)
+
+    if not check_password(pw, user.password_hash):
+        return _error_response(INVALID_CREDENTIALS)
+
+    tok = AuthToken.objects.create(key=secrets.token_urlsafe(32), user=user)
+    return Response(SignInResponse({"token": tok.key}).data, status=200)
 
 
 @extend_schema(
