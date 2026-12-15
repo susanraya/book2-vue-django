@@ -176,3 +176,82 @@ describe("ShelfDetail - add a book", () => {
     expect(wrapper.text()).not.toContain(title);
   });
 });
+
+describe("ShelfDetail - toggle read status", () => {
+  it("[AC-026] marks a not-read book as read and shows the new status", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [{ id: 7, title: "Piranesi", author: "Susanna Clarke", is_read: false }],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: { id: 7, title: "Piranesi", author: "Susanna Clarke", is_read: true },
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+
+    const wrapper = await mountShelfDetail();
+    expect(wrapper.text()).toContain("Not read");
+
+    const button = wrapper.findAll("button").find((b) => b.text() === "Mark read")!;
+    await button.trigger("click");
+    await flushPromises();
+
+    expect(api.PATCH).toHaveBeenCalledWith("/api/books/{id}", {
+      params: { path: { id: "7" } },
+      body: { is_read: true },
+    });
+    expect(wrapper.text()).toContain("Read");
+    expect(wrapper.text()).toContain("Piranesi is marked read");
+  });
+
+  it("[AC-027] marks a read book as not-read and shows the new status", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [{ id: 8, title: "The Overstory", author: "Richard Powers", is_read: true }],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: { id: 8, title: "The Overstory", author: "Richard Powers", is_read: false },
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+
+    const wrapper = await mountShelfDetail();
+    expect(wrapper.text()).toContain("Read");
+
+    const button = wrapper.findAll("button").find((b) => b.text() === "Mark not read")!;
+    await button.trigger("click");
+    await flushPromises();
+
+    expect(api.PATCH).toHaveBeenCalledWith("/api/books/{id}", {
+      params: { path: { id: "8" } },
+      body: { is_read: false },
+    });
+    expect(wrapper.text()).toContain("Not read");
+    expect(wrapper.text()).toContain("The Overstory is back on the to-read list");
+  });
+
+  it("[AC-026] leaves the status unchanged when the server rejects the toggle", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [{ id: 9, title: "Shuggie Bain", author: "Douglas Stuart", is_read: false }],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: undefined,
+      error: { code: "not_found", message: "Something went wrong updating the book." },
+      response: { status: 404 } as Response,
+    } as never);
+
+    const wrapper = await mountShelfDetail();
+
+    const button = wrapper.findAll("button").find((b) => b.text() === "Mark read")!;
+    await button.trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Not read");
+    expect(wrapper.findAll("button").some((b) => b.text() === "Mark read")).toBe(true);
+    expect(wrapper.text()).toContain("Something went wrong updating the book.");
+  });
+});

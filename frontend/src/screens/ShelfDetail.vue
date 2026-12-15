@@ -162,9 +162,30 @@ async function addBook() {
   }
 }
 
-function toggleRead(b) {
-  b.is_read = !b.is_read;
-  say(b.title + (b.is_read ? " is marked read" : " is back on the to-read list"));
+const togglingId = ref(null);
+
+// AC-026/AC-027: the toggle is sent to the server and the status shown is the one the
+// server confirms back, not an assumption; a failed request leaves the book as it was.
+async function toggleRead(b) {
+  if (togglingId.value === b.id) return;
+  const next = !b.is_read;
+  togglingId.value = b.id;
+  try {
+    const { data, error } = await api.PATCH("/api/books/{id}", {
+      params: { path: { id: String(b.id) } },
+      body: { is_read: next },
+    });
+    if (error) {
+      say(error.message || "Something went wrong updating the book. Please try again.");
+      return;
+    }
+    b.is_read = data.is_read;
+    say(b.title + (b.is_read ? " is marked read" : " is back on the to-read list"));
+  } catch {
+    say("Something went wrong updating the book. Please try again.");
+  } finally {
+    togglingId.value = null;
+  }
 }
 
 const editingId = ref(null);
@@ -580,8 +601,9 @@ function confirmDelete(b) {
               </div>
               <div class="flex items-center gap-2">
                 <Button
-                  class="inline-flex h-11 items-center rounded-full border px-4 text-[14px] transition-colors duration-100 ease-[cubic-bezier(0.4,0,0.2,1)] hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                  class="inline-flex h-11 items-center rounded-full border px-4 text-[14px] transition-colors duration-100 ease-[cubic-bezier(0.4,0,0.2,1)] hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
                   :style="{ borderColor: lineStrong }"
+                  :disabled="togglingId === b.id"
                   @click="toggleRead(b)"
                 >
                   {{ b.is_read ? "Mark not read" : "Mark read" }}

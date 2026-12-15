@@ -15,6 +15,7 @@ from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from app.books.service import BookServiceError, update_book
 from app.errors import (
     BOOK_FIELDS_REQUIRED,
     BOOK_NOT_FOUND,
@@ -341,26 +342,9 @@ def api_books_by_id(request: Request, id: str) -> Response:
         book.delete()
         return Response(status=204)
 
-    serializer = BookPatchRequest(data=request.data)
-    if not serializer.is_valid():
-        return _error_response(BOOK_FIELDS_REQUIRED)
-    data = serializer.validated_data
-    has_title = "title" in data
-    has_author = "author" in data
-    if has_title != has_author:
-        return _error_response(BOOK_FIELDS_REQUIRED)
-    if has_title and (not data["title"] or not data["author"]):
-        return _error_response(BOOK_FIELDS_REQUIRED)
-
-    update_fields = []
-    if has_title:
-        book.title = data["title"]
-        book.author = data["author"]
-        update_fields += ["title", "author"]
-    if "read" in data:
-        book.is_read = data["read"]
-        update_fields.append("is_read")
-    if update_fields:
-        book.save(update_fields=update_fields)
+    try:
+        book = update_book(book, request.data)
+    except BookServiceError as exc:
+        return _error_response(exc.error)
 
     return Response(_book_out(book), status=200)

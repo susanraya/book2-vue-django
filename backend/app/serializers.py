@@ -84,4 +84,4 @@ class BookPatchRequest(serializers.Serializer):
 
     title = serializers.CharField(required=False)
     author = serializers.CharField(required=False)
-    read = serializers.BooleanField(required=False)
+    is_read = serializers.BooleanField(required=False)

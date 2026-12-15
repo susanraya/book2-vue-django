@@ -154,7 +154,7 @@ export interface components {
         PatchedBookPatchRequest: {
             title?: string;
             author?: string;
-            read?: boolean;
+            is_read?: boolean;
         };
         /** @description POST/PATCH /api/shelves request body: the shelf's name. */
         PatchedShelfRequest: {

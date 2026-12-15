@@ -784,7 +784,7 @@
                     "author": {
                         "type": "string"
                     },
-                    "read": {
+                    "is_read": {
                         "type": "boolean"
                     }
                 }
