@@ -186,7 +186,6 @@ def _book_out(book: Book) -> dict:
             "title": book.title,
             "author": book.author,
             "is_read": book.is_read,
-            "read": book.is_read,
         }
     ).data
 

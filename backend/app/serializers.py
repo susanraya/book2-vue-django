@@ -77,7 +77,6 @@ class BookOut(serializers.Serializer):
     title = serializers.CharField()
     author = serializers.CharField()
     is_read = serializers.BooleanField()
-    read = serializers.BooleanField()
 
 
 class BookPatchRequest(serializers.Serializer):
