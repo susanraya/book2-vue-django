@@ -41,6 +41,7 @@ const confirmId = ref(null);
 const renamingId = ref(null);
 const renameValue = ref("");
 const renameError = ref("");
+const renaming = ref(false);
 const nameInput = ref(null);
 const signingOut = ref(false);
 
@@ -137,25 +138,32 @@ function startRename(shelf) {
   renameError.value = "";
 }
 
-function saveRename(shelf) {
+// AC-015/AC-016/AC-017: rename through the real API. The server re-checks the 1-100
+// character rule and per-user name uniqueness, so the screen shows whatever message it
+// returns rather than re-guessing the rule locally.
+async function saveRename(shelf) {
   const name = renameValue.value.trim();
-  if (!name) {
-    renameError.value = "The name is required. Up to 100 characters.";
-    return;
-  }
-  if (name.length > 100) {
-    renameError.value = "That name is " + name.length + " characters. At most 100.";
-    return;
-  }
-  if (shelves.value.some((s) => s.id !== shelf.id && s.name.toLowerCase() === name.toLowerCase())) {
-    renameError.value = "That name is taken by another of your shelves.";
-    return;
-  }
-  const was = shelf.name;
-  shelf.name = name;
-  renamingId.value = null;
   renameError.value = "";
-  say('Renamed "' + was + '" to "' + name + '".');
+  renaming.value = true;
+  try {
+    const { data, error } = await api.PATCH("/api/shelves/{id}", {
+      params: { path: { id: String(shelf.id) } },
+      body: { name },
+    });
+    if (error) {
+      renameError.value = error.message;
+      return;
+    }
+    const was = shelf.name;
+    shelf.name = data.name;
+    renamingId.value = null;
+    renameError.value = "";
+    say('Renamed "' + was + '" to "' + data.name + '".');
+  } catch {
+    renameError.value = "Something went wrong renaming the shelf. Please try again.";
+  } finally {
+    renaming.value = false;
+  }
 }
 
 function removeShelf(shelf) {
@@ -522,17 +530,19 @@ async function signOut() {
                 <div class="flex gap-2">
                   <Button
                     type="submit"
-                    class="h-11 rounded-full px-5 text-[14px]"
+                    :disabled="renaming"
+                    class="h-11 rounded-full px-5 text-[14px] disabled:opacity-60"
                     :style="{
                       backgroundColor: brand.primaryColor,
                       color: brand.backgroundColor,
                       ...ring,
                     }"
-                    >Save name</Button
+                    ><span v-if="renaming">Saving...</span><span v-else>Save name</span></Button
                   >
                   <button
                     type="button"
-                    class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-150 hover:bg-[rgba(23,23,23,0.045)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none"
+                    :disabled="renaming"
+                    class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-150 hover:bg-[rgba(23,23,23,0.045)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none disabled:opacity-60"
                     :style="{ borderColor: lineStrong, ...ring }"
                     @click="renamingId = null"
                   >

@@ -64,3 +64,9 @@ SHELF_NAME_TAKEN = {
     "code": "shelf_name_taken",
     "message": "Name is taken.",
 }
+
+SHELF_NOT_FOUND = {
+    "status": 404,
+    "code": "shelf_not_found",
+    "message": "Shelf not found.",
+}

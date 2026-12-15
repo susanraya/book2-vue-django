@@ -8,7 +8,7 @@ import { getSessionToken, setSessionToken } from "@/lib/api";
 import Shelves from "./Shelves.vue";
 
 vi.mock("@/api/client", () => ({
-  api: { POST: vi.fn(), GET: vi.fn() },
+  api: { POST: vi.fn(), GET: vi.fn(), PATCH: vi.fn() },
 }));
 
 async function mountShelves() {
@@ -34,6 +34,7 @@ function findSignOutButton(wrapper: Awaited<ReturnType<typeof mountShelves>>["wr
 beforeEach(() => {
   vi.mocked(api.POST).mockReset();
   vi.mocked(api.GET).mockReset();
+  vi.mocked(api.PATCH).mockReset();
   vi.mocked(api.GET).mockResolvedValue({
     data: [],
     error: undefined,
@@ -174,6 +175,103 @@ describe("Shelves - create a shelf", () => {
 
     await findShelfNameInput(wrapper).setValue(tooLong);
     await findCreateForm(wrapper).trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Name must be at most 100 characters.");
+  });
+});
+
+describe("Shelves - rename a shelf", () => {
+  async function openRenameForm(
+    wrapper: Awaited<ReturnType<typeof mountShelves>>["wrapper"],
+    shelfName: string,
+  ) {
+    const renameButton = wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Rename " + shelfName)!;
+    await renameButton.trigger("click");
+    await flushPromises();
+    return wrapper.findAll("form").find((f) => f.text().includes("New name for"))!;
+  }
+
+  beforeEach(() => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        { id: 1, name: "Reading now", book_count: 4 },
+        { id: 2, name: "Poetry, slow reads", book_count: 0 },
+      ],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+  });
+
+  it("[AC-015] renames the shelf to a unique 1-100 character name", async () => {
+    const { wrapper } = await mountShelves();
+    const newName = "Winter reading " + crypto.randomUUID().slice(0, 8);
+    vi.mocked(api.POST).mockReset();
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: { id: 1, name: newName, book_count: 4 },
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+
+    const form = await openRenameForm(wrapper, "Reading now");
+    await form.find("input").setValue(newName);
+    await form.trigger("submit");
+    await flushPromises();
+
+    expect(api.PATCH).toHaveBeenCalledWith("/api/shelves/{id}", {
+      params: { path: { id: "1" } },
+      body: { name: newName },
+    });
+    expect(wrapper.text()).toContain(newName);
+  });
+
+  it("[AC-016] shows 'name is taken' and does not rename when it matches another of my shelves", async () => {
+    const { wrapper } = await mountShelves();
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: undefined,
+      error: { code: "shelf_name_taken", message: "Name is taken." },
+      response: { status: 409 } as Response,
+    } as never);
+
+    const form = await openRenameForm(wrapper, "Reading now");
+    await form.find("input").setValue("Poetry, slow reads");
+    await form.trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Name is taken.");
+    expect(wrapper.text()).toContain("Reading now");
+  });
+
+  it("[AC-017] shows that the name is required when renamed to an empty name", async () => {
+    const { wrapper } = await mountShelves();
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: undefined,
+      error: { code: "shelf_name_required", message: "Name is required." },
+      response: { status: 400 } as Response,
+    } as never);
+
+    const form = await openRenameForm(wrapper, "Reading now");
+    await form.find("input").setValue("");
+    await form.trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Name is required.");
+  });
+
+  it("[AC-017] shows that the name must be at most 100 characters when renamed too long", async () => {
+    const { wrapper } = await mountShelves();
+    const tooLong = "a".repeat(101);
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: undefined,
+      error: { code: "shelf_name_too_long", message: "Name must be at most 100 characters." },
+      response: { status: 400 } as Response,
+    } as never);
+
+    const form = await openRenameForm(wrapper, "Reading now");
+    await form.find("input").setValue(tooLong);
+    await form.trigger("submit");
     await flushPromises();
 
     expect(wrapper.text()).toContain("Name must be at most 100 characters.");

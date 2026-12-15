@@ -26,6 +26,7 @@ from app.errors import (
     SHELF_NAME_REQUIRED,
     SHELF_NAME_TAKEN,
     SHELF_NAME_TOO_LONG,
+    SHELF_NOT_FOUND,
     TOKEN_REQUIRED,
 )
 from app.models import AuthToken, Book, Shelf, User
@@ -45,14 +46,9 @@ from app.serializers import (
 )
 from app.shelves.service import ShelfServiceError, create_shelf
 
-# These endpoints have no formally published error schema of their own yet (the
-# shelves/books story has not been through the API-spec step); the codes and
-# messages below follow the same ErrorOut shape every other endpoint uses.
-SHELF_NOT_FOUND = {
-    "status": 404,
-    "code": "shelf_not_found",
-    "message": "Shelf not found.",
-}
+# This endpoint has no formally published error schema of its own yet (the
+# books story has not been through the API-spec step); the code and message
+# below follow the same ErrorOut shape every other endpoint uses.
 BOOK_FIELDS_REQUIRED = {
     "status": 400,
     "code": "book_fields_invalid",
@@ -238,8 +234,13 @@ def api_shelves(request: Request) -> Response:
 @extend_schema(
     methods=["PATCH"],
     operation_id="patch_api_shelves_by_id",
-    request=OpenApiTypes.OBJECT,
-    responses=OpenApiTypes.OBJECT,
+    request=ShelfRequest,
+    responses={
+        200: ShelfOut,
+        400: ErrorOut,
+        404: ErrorOut,
+        409: ErrorOut,
+    },
 )
 @extend_schema(
     methods=["DELETE"], operation_id="delete_api_shelves_by_id", responses=OpenApiTypes.OBJECT

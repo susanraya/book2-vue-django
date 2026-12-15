@@ -136,6 +136,10 @@ export interface components {
             code: string;
             message: string;
         };
+        /** @description POST/PATCH /api/shelves request body: the shelf's name. */
+        PatchedShelfRequest: {
+            name?: string;
+        };
         /** @description A shelf as returned by the shelves endpoints. */
         ShelfOut: {
             id: number;
@@ -461,15 +465,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-                "application/x-www-form-urlencoded": {
-                    [key: string]: unknown;
-                };
-                "multipart/form-data": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["PatchedShelfRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedShelfRequest"];
+                "multipart/form-data": components["schemas"]["PatchedShelfRequest"];
             };
         };
         responses: {
@@ -478,9 +476,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ShelfOut"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };
