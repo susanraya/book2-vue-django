@@ -211,7 +211,7 @@ function useRemembered() {
     }"
   >
     <main class="flex flex-1 items-center justify-center p-5">
-      <div class="w-full max-w-[640px]">
+      <div class="app-container !px-0">
         <!-- wordmark -->
         <div class="mb-5 flex items-end gap-2">
           <div class="flex h-5 items-end gap-1" aria-hidden="true">
@@ -543,7 +543,7 @@ function useRemembered() {
     </main>
 
     <footer class="border-t" :style="{ borderColor: hairline }">
-      <div class="mx-auto flex max-w-[640px] flex-wrap items-center justify-between gap-2 p-5">
+      <div class="app-container flex flex-wrap items-center justify-between gap-2 py-5">
         <p class="text-[12px]" :style="{ color: brand.neutralColor }">
           book2 vue django, a personal bookshelf.
         </p>

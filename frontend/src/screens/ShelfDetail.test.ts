@@ -468,3 +468,32 @@ describe("ShelfDetail - delete a book", () => {
     expect(wrapper.text()).toContain("Something went wrong deleting the book.");
   });
 });
+
+describe("ShelfDetail - responsive layout", () => {
+  it("[AC-036][AC-037] uses the shared fluid container so the layout adapts between desktop and mobile widths", async () => {
+    const wrapper = await mountShelfDetail();
+
+    expect(wrapper.find(".app-container").exists()).toBe(true);
+  });
+
+  it("[AC-036][AC-037] keeps the title/author fields and every book action touch-friendly and reachable", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [{ id: 1, title: "Piranesi", author: "Susanna Clarke", is_read: false }],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+
+    const wrapper = await mountShelfDetail();
+
+    for (const id of ["#book-title", "#book-author"]) {
+      const field = wrapper.find(id);
+      expect(field.exists()).toBe(true);
+      expect(field.classes()).toContain("h-11");
+    }
+    for (const label of ["Edit Piranesi", "Delete Piranesi"]) {
+      const action = wrapper.findAll("button").find((b) => b.attributes("aria-label") === label)!;
+      expect(action.exists()).toBe(true);
+      expect(action.classes()).toContain("h-11");
+    }
+  });
+});

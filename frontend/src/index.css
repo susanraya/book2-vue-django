@@ -14,6 +14,28 @@
   --brand-hover: #f1f5f9;
   --brand-background: #ffffff;
   --brand-bg: #ffffff;
+
+  /*
+   * AC-036/AC-037 (US-015): the breakpoints and sizes every screen's layout is built
+   * against, so a shelf or book screen reads the same rule whether it is a current
+   * desktop or a current mobile browser.
+   */
+  --bp-sm: 640px; /* phones in landscape and up */
+  --bp-md: 768px; /* tablets and up */
+  --bp-lg: 1024px; /* small desktops and up */
+  --content-width: 640px; /* fluid up to this on phones and tablets */
+  --content-width-wide: 768px; /* a little more room once there is a desktop to spare */
+  --touch-target: 44px; /* minimum reachable size for a tap target */
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -21,4 +43,30 @@ body {
   color: var(--brand-fg);
   font-family: var(--brand-font-body);
   -webkit-font-smoothing: antialiased;
+  /* A single long shelf or book name must never force the page to scroll sideways. */
+  overflow-x: hidden;
+}
+
+/*
+ * The fluid container every screen's content sits in: full width with breathing room
+ * on a phone, capped and centered once there is a desktop's worth of space.
+ */
+.app-container {
+  width: 100%;
+  max-width: var(--content-width);
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .app-container {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-container {
+    max-width: var(--content-width-wide);
+    padding-inline: 2rem;
+  }
 }
