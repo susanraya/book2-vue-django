@@ -38,6 +38,8 @@ const saving = ref(false);
 const toast = ref("");
 const notFound = ref(null);
 const confirmId = ref(null);
+const deletingId = ref(null);
+const deleteError = ref("");
 const renamingId = ref(null);
 const renameValue = ref("");
 const renameError = ref("");
@@ -166,11 +168,36 @@ async function saveRename(shelf) {
   }
 }
 
-function removeShelf(shelf) {
-  shelves.value = shelves.value.filter((s) => s.id !== shelf.id);
-  confirmId.value = null;
-  if (notFound.value && notFound.value.id === shelf.id) notFound.value = null;
-  say('Shelf "' + shelf.name + '" and its ' + shelf.books + " books were deleted.");
+// AC-018/AC-019/AC-020: the confirmation prompt (role="alertdialog" above) is shown before
+// anything is removed; only confirming here calls the delete endpoint, and canceling just
+// closes the prompt (confirmId = null) leaving the shelf and its books untouched.
+async function removeShelf(shelf) {
+  if (shelf.missing) {
+    shelves.value = shelves.value.filter((s) => s.id !== shelf.id);
+    confirmId.value = null;
+    if (notFound.value && notFound.value.id === shelf.id) notFound.value = null;
+    say('Shelf "' + shelf.name + '" and its ' + shelf.books + " books were deleted.");
+    return;
+  }
+  deleteError.value = "";
+  deletingId.value = shelf.id;
+  try {
+    const { error } = await api.DELETE("/api/shelves/{id}", {
+      params: { path: { id: String(shelf.id) } },
+    });
+    if (error) {
+      deleteError.value = "Something went wrong deleting the shelf. Please try again.";
+      return;
+    }
+    shelves.value = shelves.value.filter((s) => s.id !== shelf.id);
+    confirmId.value = null;
+    if (notFound.value && notFound.value.id === shelf.id) notFound.value = null;
+    say('Shelf "' + shelf.name + '" and its ' + shelf.books + " books were deleted.");
+  } catch {
+    deleteError.value = "Something went wrong deleting the shelf. Please try again.";
+  } finally {
+    deletingId.value = null;
+  }
 }
 
 function openShelf(shelf) {
@@ -626,7 +653,10 @@ async function signOut() {
                   :aria-label="'Delete ' + shelf.name"
                   class="flex h-11 w-11 items-center justify-center rounded-full transition-colors duration-100 hover:bg-[rgba(23,23,23,0.045)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none"
                   :style="ring"
-                  @click="confirmId = confirmId === shelf.id ? null : shelf.id"
+                  @click="
+                    confirmId = confirmId === shelf.id ? null : shelf.id;
+                    deleteError = '';
+                  "
                 >
                   <IconTrash class="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -644,20 +674,28 @@ async function signOut() {
                 Delete "{{ shelf.name }}" and its {{ shelf.books }} books? This is permanent. There
                 is no trash and no undo.
               </p>
+              <p v-if="deleteError" class="mt-1.5 flex items-start gap-1.5 text-[14px] font-medium">
+                <IconAlertCircle class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{{
+                  deleteError
+                }}
+              </p>
               <div class="mt-2 flex flex-wrap gap-2">
                 <Button
-                  class="h-11 rounded-full px-5 text-[14px]"
+                  :disabled="deletingId === shelf.id"
+                  class="h-11 rounded-full px-5 text-[14px] disabled:opacity-60"
                   :style="{
                     backgroundColor: brand.primaryColor,
                     color: brand.backgroundColor,
                     ...ring,
                   }"
                   @click="removeShelf(shelf)"
-                  >Delete shelf</Button
+                  ><span v-if="deletingId === shelf.id">Deleting...</span
+                  ><span v-else>Delete shelf</span></Button
                 >
                 <button
                   type="button"
-                  class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-150 hover:bg-[rgba(255,255,255,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none"
+                  :disabled="deletingId === shelf.id"
+                  class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-150 hover:bg-[rgba(255,255,255,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none disabled:opacity-60"
                   :style="{ borderColor: lineStrong, ...ring }"
                   @click="confirmId = null"
                 >

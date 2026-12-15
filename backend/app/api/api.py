@@ -238,12 +238,15 @@ def api_shelves(request: Request) -> Response:
     responses={
         200: ShelfOut,
         400: ErrorOut,
+        401: ErrorOut,
         404: ErrorOut,
         409: ErrorOut,
     },
 )
 @extend_schema(
-    methods=["DELETE"], operation_id="delete_api_shelves_by_id", responses=OpenApiTypes.OBJECT
+    methods=["DELETE"],
+    operation_id="delete_api_shelves_by_id",
+    responses={204: None, 401: ErrorOut, 404: ErrorOut},
 )
 @api_view(["PATCH", "DELETE"])
 def api_shelves_by_id(request: Request, id: str) -> Response:

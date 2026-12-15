@@ -8,7 +8,7 @@ import { getSessionToken, setSessionToken } from "@/lib/api";
 import Shelves from "./Shelves.vue";
 
 vi.mock("@/api/client", () => ({
-  api: { POST: vi.fn(), GET: vi.fn(), PATCH: vi.fn() },
+  api: { POST: vi.fn(), GET: vi.fn(), PATCH: vi.fn(), DELETE: vi.fn() },
 }));
 
 async function mountShelves() {
@@ -35,6 +35,7 @@ beforeEach(() => {
   vi.mocked(api.POST).mockReset();
   vi.mocked(api.GET).mockReset();
   vi.mocked(api.PATCH).mockReset();
+  vi.mocked(api.DELETE).mockReset();
   vi.mocked(api.GET).mockResolvedValue({
     data: [],
     error: undefined,
@@ -275,6 +276,95 @@ describe("Shelves - rename a shelf", () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain("Name must be at most 100 characters.");
+  });
+});
+
+describe("Shelves - delete a shelf", () => {
+  beforeEach(() => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        { id: 1, name: "Reading now", book_count: 4 },
+        { id: 2, name: "Poetry, slow reads", book_count: 0 },
+      ],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+  });
+
+  function findDeleteButton(
+    wrapper: Awaited<ReturnType<typeof mountShelves>>["wrapper"],
+    shelfName: string,
+  ) {
+    return wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Delete " + shelfName)!;
+  }
+
+  it("[AC-018] shows a confirmation prompt before anything is removed", async () => {
+    const { wrapper } = await mountShelves();
+
+    await findDeleteButton(wrapper, "Reading now").trigger("click");
+    await flushPromises();
+
+    const dialog = wrapper.find('[role="alertdialog"]');
+    expect(dialog.exists()).toBe(true);
+    expect(dialog.text()).toContain(
+      'Delete "Reading now" and its 4 books? This is permanent. There is no trash and no undo.',
+    );
+    expect(api.DELETE).not.toHaveBeenCalled();
+  });
+
+  it("[AC-019] permanently deletes the shelf and its books once I confirm", async () => {
+    const { wrapper } = await mountShelves();
+    vi.mocked(api.DELETE).mockResolvedValue({
+      data: undefined,
+      error: undefined,
+      response: { status: 204 } as Response,
+    } as never);
+
+    await findDeleteButton(wrapper, "Reading now").trigger("click");
+    await flushPromises();
+    const confirmButton = wrapper.findAll("button").find((b) => b.text() === "Delete shelf")!;
+    await confirmButton.trigger("click");
+    await flushPromises();
+
+    expect(api.DELETE).toHaveBeenCalledWith("/api/shelves/{id}", {
+      params: { path: { id: "1" } },
+    });
+    expect(wrapper.find('[role="alertdialog"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Shelf "Reading now" and its 4 books were deleted.');
+  });
+
+  it("[AC-020] leaves the shelf unchanged when I cancel the confirmation", async () => {
+    const { wrapper } = await mountShelves();
+
+    await findDeleteButton(wrapper, "Reading now").trigger("click");
+    await flushPromises();
+    const keepButton = wrapper.findAll("button").find((b) => b.text() === "Keep it")!;
+    await keepButton.trigger("click");
+    await flushPromises();
+
+    expect(api.DELETE).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("Reading now");
+    expect(wrapper.find('[role="alertdialog"]').exists()).toBe(false);
+  });
+
+  it("[AC-019] shows an error and keeps the shelf when the delete fails", async () => {
+    const { wrapper } = await mountShelves();
+    vi.mocked(api.DELETE).mockResolvedValue({
+      data: undefined,
+      error: { code: "server_error", message: "boom" },
+      response: { status: 500 } as Response,
+    } as never);
+
+    await findDeleteButton(wrapper, "Reading now").trigger("click");
+    await flushPromises();
+    const confirmButton = wrapper.findAll("button").find((b) => b.text() === "Delete shelf")!;
+    await confirmButton.trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Something went wrong deleting the shelf. Please try again.");
+    expect(wrapper.text()).toContain("Reading now");
   });
 });
 
