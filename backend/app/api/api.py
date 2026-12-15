@@ -34,7 +34,6 @@ from app.errors import (
 )
 from app.models import AuthToken, Book, Shelf, User
 from app.serializers import (
-    BookDeleteResponse,
     BookOut,
     BookPatchRequest,
     BookRequest,
@@ -326,7 +325,7 @@ def api_shelves_by_id_books(request: Request, id: str) -> Response:
 @extend_schema(
     methods=["DELETE"],
     operation_id="delete_api_books_by_id",
-    responses={200: BookDeleteResponse, 401: ErrorOut, 404: ErrorOut},
+    responses={204: None, 401: ErrorOut, 404: ErrorOut},
 )
 @api_view(["PATCH", "DELETE"])
 def api_books_by_id(request: Request, id: str) -> Response:
@@ -341,7 +340,7 @@ def api_books_by_id(request: Request, id: str) -> Response:
 
     if request.method == "DELETE":
         delete_book(book)
-        return Response(BookDeleteResponse({"deleted": True}).data, status=200)
+        return Response(status=204)
 
     try:
         book = update_book(book, request.data)
