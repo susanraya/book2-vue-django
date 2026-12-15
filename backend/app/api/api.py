@@ -6,25 +6,58 @@ Every view is a stub returning a placeholder. The shape comes from the approved
 API spec; the behaviour does not exist yet.
 """
 
+from django.contrib.auth.hashers import make_password
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from app.errors import (
+    EMAIL_ALREADY_REGISTERED,
+    EMAIL_INVALID,
+    EMAIL_REQUIRED,
+    PASSWORD_REQUIRED,
+)
+from app.models import User
+from app.serializers import ErrorOut, SignupRequest, SignupResponse
 from app.stubs import not_implemented
+
+
+def _error_response(error: dict) -> Response:
+    body = ErrorOut({"code": error["code"], "message": error["message"]}).data
+    return Response(body, status=error["status"])
 
 
 @extend_schema(
     methods=["POST"],
     operation_id="post_api_auth_signup",
-    request=OpenApiTypes.OBJECT,
-    responses=OpenApiTypes.OBJECT,
+    request=SignupRequest,
+    responses={201: SignupResponse, 400: ErrorOut, 409: ErrorOut},
 )
 @api_view(["POST"])
 def api_auth_signup(request: Request) -> Response:
     """POST: Create an account with email and password; rejects duplicate email, missing fields or malformed email. Password stored only as a hash."""
-    return Response(not_implemented(request, "/api/auth/signup"))
+    serializer = SignupRequest(data=request.data)
+    if not serializer.is_valid():
+        errors = serializer.errors
+        if "email" in errors:
+            codes = [getattr(detail, "code", None) for detail in errors["email"]]
+            if "required" in codes:
+                return _error_response(EMAIL_REQUIRED)
+            return _error_response(EMAIL_INVALID)
+        if "password" in errors:
+            return _error_response(PASSWORD_REQUIRED)
+        return _error_response(EMAIL_INVALID)
+
+    email = serializer.validated_data["email"]
+    pw = serializer.validated_data["password"]
+
+    if User.objects.filter(email__iexact=email).exists():
+        return _error_response(EMAIL_ALREADY_REGISTERED)
+
+    user = User.objects.create(email=email, password_hash=make_password(pw))
+    return Response(SignupResponse({"email": user.email}).data, status=201)
 
 
 @extend_schema(

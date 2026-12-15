@@ -1,140 +1,190 @@
 <script setup>
-/* eslint-disable @typescript-eslint/no-unused-vars -- generated imports, matched generously */
 import { ref, computed, onMounted, onUnmounted, nextTick } from "vue";
 import { Button, Input, Label, Badge, Empty } from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 
-const { IconPlus, IconChevronRight, IconClock, IconTrash, IconEdit, IconAlertCircle, IconCheckCircle } = Icons;
+const {
+  IconPlus,
+  IconChevronRight,
+  IconClock,
+  IconTrash,
+  IconEdit,
+  IconAlertCircle,
+  IconCheckCircle,
+} = Icons;
 const navigate = useNavigate();
 
-const USER_EMAIL = 'susan.raya@quorq.ai'
-const MAX_BOOKS_PER_SHELF = 50
+const USER_EMAIL = "susan.raya@quorq.ai";
+const MAX_BOOKS_PER_SHELF = 50;
 
-const line = 'rgba(23,23,23,0.12)'
-const lineStrong = 'rgba(23,23,23,0.24)'
-const tint = 'rgba(23,23,23,0.045)'
-const ring = { '--tw-ring-color': '#171717', '--tw-ring-offset-color': '#ffffff' }
+const line = "rgba(23,23,23,0.12)";
+const lineStrong = "rgba(23,23,23,0.24)";
+const tint = "rgba(23,23,23,0.045)";
+const ring = { "--tw-ring-color": "#171717", "--tw-ring-offset-color": "#ffffff" };
 
 const shelves = ref([
-  { id: 7, name: 'Reading now', books: 4, added: '12 Dec', fresh: false },
-  { id: 6, name: 'Finished 2026', books: 41, added: '9 Dec', fresh: false },
-  { id: 5, name: 'Danish crime', books: 12, added: '6 Dec', fresh: false },
-  { id: 4, name: 'Cookbooks', books: 50, added: '4 Dec', fresh: false },
-  { id: 3, name: 'Borrowed from Mira', books: 3, added: '29 Nov', missing: true, fresh: false },
-  { id: 2, name: 'Poetry, slow reads', books: 9, added: '21 Nov', fresh: false },
-  { id: 1, name: 'Someday', books: 0, added: null, fresh: false },
-])
+  { id: 7, name: "Reading now", books: 4, added: "12 Dec", fresh: false },
+  { id: 6, name: "Finished 2026", books: 41, added: "9 Dec", fresh: false },
+  { id: 5, name: "Danish crime", books: 12, added: "6 Dec", fresh: false },
+  { id: 4, name: "Cookbooks", books: 50, added: "4 Dec", fresh: false },
+  { id: 3, name: "Borrowed from Mira", books: 3, added: "29 Nov", missing: true, fresh: false },
+  { id: 2, name: "Poetry, slow reads", books: 9, added: "21 Nov", fresh: false },
+  { id: 1, name: "Someday", books: 0, added: null, fresh: false },
+]);
 
-const loading = ref(true)
-const syncedAt = ref('2 minutes ago')
-const query = ref('')
-const newName = ref('')
-const formError = ref('')
-const saving = ref(false)
-const toast = ref('')
-const notFound = ref(null)
-const confirmId = ref(null)
-const renamingId = ref(null)
-const renameValue = ref('')
-const renameError = ref('')
-const nameInput = ref(null)
+const loading = ref(true);
+const syncedAt = ref("2 minutes ago");
+const query = ref("");
+const newName = ref("");
+const formError = ref("");
+const saving = ref(false);
+const toast = ref("");
+const notFound = ref(null);
+const confirmId = ref(null);
+const renamingId = ref(null);
+const renameValue = ref("");
+const renameError = ref("");
+const nameInput = ref(null);
 
-const timers = []
-function later(fn, ms) { timers.push(setTimeout(fn, ms)) }
-onMounted(() => later(() => { loading.value = false }, 700))
-onUnmounted(() => timers.forEach(clearTimeout))
+const timers = [];
+function later(fn, ms) {
+  timers.push(setTimeout(fn, ms));
+}
+onMounted(() =>
+  later(() => {
+    loading.value = false;
+  }, 700),
+);
+onUnmounted(() => timers.forEach(clearTimeout));
 
 const visible = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  return q ? shelves.value.filter((s) => s.name.toLowerCase().includes(q)) : shelves.value
-})
-const totalBooks = computed(() => shelves.value.reduce((n, s) => n + s.books, 0))
+  const q = query.value.trim().toLowerCase();
+  return q ? shelves.value.filter((s) => s.name.toLowerCase().includes(q)) : shelves.value;
+});
+const totalBooks = computed(() => shelves.value.reduce((n, s) => n + s.books, 0));
 
 function say(msg) {
-  toast.value = msg
-  later(() => { if (toast.value === msg) toast.value = '' }, 4000)
+  toast.value = msg;
+  later(() => {
+    if (toast.value === msg) toast.value = "";
+  }, 4000);
 }
 
 function refresh() {
-  loading.value = true
-  later(() => { loading.value = false; syncedAt.value = 'just now' }, 600)
+  loading.value = true;
+  later(() => {
+    loading.value = false;
+    syncedAt.value = "just now";
+  }, 600);
 }
 
 function createShelf() {
-  const name = newName.value.trim()
-  if (!name) { formError.value = 'Give the shelf a name. Up to 100 characters.'; return }
-  if (name.length > 100) { formError.value = 'That name is ' + name.length + ' characters. A shelf name can be at most 100.'; return }
-  if (shelves.value.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
-    formError.value = 'That name is taken. You already have a shelf called "' + name + '".'
-    return
+  const name = newName.value.trim();
+  if (!name) {
+    formError.value = "Give the shelf a name. Up to 100 characters.";
+    return;
   }
-  formError.value = ''
-  saving.value = true
+  if (name.length > 100) {
+    formError.value =
+      "That name is " + name.length + " characters. A shelf name can be at most 100.";
+    return;
+  }
+  if (shelves.value.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
+    formError.value = 'That name is taken. You already have a shelf called "' + name + '".';
+    return;
+  }
+  formError.value = "";
+  saving.value = true;
   later(() => {
-    const id = Math.max(0, ...shelves.value.map((s) => s.id)) + 1
-    shelves.value.unshift({ id, name, books: 0, added: null, fresh: true })
-    saving.value = false
-    newName.value = ''
-    say('Shelf "' + name + '" created.')
+    const id = Math.max(0, ...shelves.value.map((s) => s.id)) + 1;
+    shelves.value.unshift({ id, name, books: 0, added: null, fresh: true });
+    saving.value = false;
+    newName.value = "";
+    say('Shelf "' + name + '" created.');
     nextTick(() => {
-      const row = shelves.value.find((s) => s.id === id)
-      later(() => { if (row) row.fresh = false }, 30)
-    })
-  }, 380)
+      const row = shelves.value.find((s) => s.id === id);
+      later(() => {
+        if (row) row.fresh = false;
+      }, 30);
+    });
+  }, 380);
 }
 
 function startRename(shelf) {
-  confirmId.value = null
-  renamingId.value = shelf.id
-  renameValue.value = shelf.name
-  renameError.value = ''
+  confirmId.value = null;
+  renamingId.value = shelf.id;
+  renameValue.value = shelf.name;
+  renameError.value = "";
 }
 
 function saveRename(shelf) {
-  const name = renameValue.value.trim()
-  if (!name) { renameError.value = 'The name is required. Up to 100 characters.'; return }
-  if (name.length > 100) { renameError.value = 'That name is ' + name.length + ' characters. At most 100.'; return }
-  if (shelves.value.some((s) => s.id !== shelf.id && s.name.toLowerCase() === name.toLowerCase())) {
-    renameError.value = 'That name is taken by another of your shelves.'
-    return
+  const name = renameValue.value.trim();
+  if (!name) {
+    renameError.value = "The name is required. Up to 100 characters.";
+    return;
   }
-  const was = shelf.name
-  shelf.name = name
-  renamingId.value = null
-  renameError.value = ''
-  say('Renamed "' + was + '" to "' + name + '".')
+  if (name.length > 100) {
+    renameError.value = "That name is " + name.length + " characters. At most 100.";
+    return;
+  }
+  if (shelves.value.some((s) => s.id !== shelf.id && s.name.toLowerCase() === name.toLowerCase())) {
+    renameError.value = "That name is taken by another of your shelves.";
+    return;
+  }
+  const was = shelf.name;
+  shelf.name = name;
+  renamingId.value = null;
+  renameError.value = "";
+  say('Renamed "' + was + '" to "' + name + '".');
 }
 
 function removeShelf(shelf) {
-  shelves.value = shelves.value.filter((s) => s.id !== shelf.id)
-  confirmId.value = null
-  if (notFound.value && notFound.value.id === shelf.id) notFound.value = null
-  say('Shelf "' + shelf.name + '" and its ' + shelf.books + ' books were deleted.')
+  shelves.value = shelves.value.filter((s) => s.id !== shelf.id);
+  confirmId.value = null;
+  if (notFound.value && notFound.value.id === shelf.id) notFound.value = null;
+  say('Shelf "' + shelf.name + '" and its ' + shelf.books + " books were deleted.");
 }
 
 function openShelf(shelf) {
-  if (shelf.missing) { notFound.value = shelf; return }
-  navigate('shelf-detail')
+  if (shelf.missing) {
+    notFound.value = shelf;
+    return;
+  }
+  navigate("shelf-detail");
 }
 
 function focusNew() {
-  if (nameInput.value && nameInput.value.focus) nameInput.value.focus()
+  if (nameInput.value && nameInput.value.focus) nameInput.value.focus();
 }
 
 function fillFor(shelf) {
-  return Math.max(3, Math.round((shelf.books / MAX_BOOKS_PER_SHELF) * 100))
+  return Math.max(3, Math.round((shelf.books / MAX_BOOKS_PER_SHELF) * 100));
 }
 </script>
 
 <template>
-  <div class="min-h-full" :style="{ backgroundColor: brand.backgroundColor, color: brand.primaryColor, fontFamily: brand.fontBody }">
-    <div class="mx-auto w-full max-w-[640px] px-5 pb-5 pt-5" style="font-variant-numeric: tabular-nums">
-
+  <div
+    class="min-h-full"
+    :style="{
+      backgroundColor: brand.backgroundColor,
+      color: brand.primaryColor,
+      fontFamily: brand.fontBody,
+    }"
+  >
+    <div
+      class="mx-auto w-full max-w-[640px] px-5 pb-5 pt-5"
+      style="font-variant-numeric: tabular-nums"
+    >
       <header class="flex flex-wrap items-start justify-between gap-2.5">
         <div>
-          <h1 class="text-[20px] font-semibold leading-[1.4]" :style="{ fontFamily: brand.fontHeading }">My shelves</h1>
+          <h1
+            class="text-[20px] font-semibold leading-[1.4]"
+            :style="{ fontFamily: brand.fontHeading }"
+          >
+            My shelves
+          </h1>
           <p class="mt-1 text-[14px] leading-[1.5]" :style="{ color: brand.neutralColor }">
             {{ shelves.length }} shelves, {{ totalBooks }} books. Signed in as {{ USER_EMAIL }}.
           </p>
@@ -144,12 +194,18 @@ function fillFor(shelf) {
           class="h-11 rounded-full border px-5 text-[14px] font-medium transition-colors duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] hover:bg-[rgba(23,23,23,0.045)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none"
           :style="{ borderColor: lineStrong, ...ring }"
           @click="navigate('sign-in')"
-        >Sign out</button>
+        >
+          Sign out
+        </button>
       </header>
 
-      <div class="mt-2.5 flex items-center gap-2 text-[12px]" :style="{ color: brand.neutralColor }">
+      <div
+        class="mt-2.5 flex items-center gap-2 text-[12px]"
+        :style="{ color: brand.neutralColor }"
+      >
         <span v-if="loading" class="inline-flex items-center gap-1.5">
-          <IconClock class="h-3.5 w-3.5" aria-hidden="true" /> Reading your shelves from the database
+          <IconClock class="h-3.5 w-3.5" aria-hidden="true" /> Reading your shelves from the
+          database
         </span>
         <span v-else class="inline-flex items-center gap-1.5">
           <IconCheckCircle class="h-3.5 w-3.5" aria-hidden="true" /> Saved. Synced {{ syncedAt }}.
@@ -159,31 +215,68 @@ function fillFor(shelf) {
           class="rounded-full px-2 py-1 underline underline-offset-2 transition-colors duration-100 hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none"
           :style="ring"
           @click="refresh"
-        >Refresh</button>
+        >
+          Refresh
+        </button>
       </div>
 
-      <p v-if="toast" role="status" aria-live="polite"
-         class="mt-2.5 rounded-[12px] border px-2.5 py-2 text-[14px]"
-         :style="{ borderColor: line, backgroundColor: tint }">{{ toast }}</p>
+      <p
+        v-if="toast"
+        role="status"
+        aria-live="polite"
+        class="mt-2.5 rounded-[12px] border px-2.5 py-2 text-[14px]"
+        :style="{ borderColor: line, backgroundColor: tint }"
+      >
+        {{ toast }}
+      </p>
 
-      <div v-if="notFound" role="alert" class="mt-2.5 rounded-[12px] border p-5" :style="{ borderColor: lineStrong }">
+      <div
+        v-if="notFound"
+        role="alert"
+        class="mt-2.5 rounded-[12px] border p-5"
+        :style="{ borderColor: lineStrong }"
+      >
         <h2 class="flex items-center gap-2 text-[16px] font-semibold">
           <IconAlertCircle class="h-4 w-4" aria-hidden="true" /> Shelf not found
         </h2>
         <p class="mt-1.5 text-[14px] leading-[1.5]" :style="{ color: brand.neutralColor }">
-          "{{ notFound.name }}" is no longer on your account. It was probably deleted on another device. Your other shelves are untouched.
+          "{{ notFound.name }}" is no longer on your account. It was probably deleted on another
+          device. Your other shelves are untouched.
         </p>
         <div class="mt-2.5 flex flex-wrap gap-2">
-          <Button class="h-11 rounded-full px-5 text-[14px]" :style="{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, ...ring }" @click="removeShelf(notFound)">Remove it from my list</Button>
-          <button type="button" class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-150 hover:bg-[rgba(23,23,23,0.045)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none" :style="{ borderColor: lineStrong, ...ring }" @click="notFound = null">Keep it for now</button>
+          <Button
+            class="h-11 rounded-full px-5 text-[14px]"
+            :style="{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, ...ring }"
+            @click="removeShelf(notFound)"
+            >Remove it from my list</Button
+          >
+          <button
+            type="button"
+            class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-150 hover:bg-[rgba(23,23,23,0.045)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none"
+            :style="{ borderColor: lineStrong, ...ring }"
+            @click="notFound = null"
+          >
+            Keep it for now
+          </button>
         </div>
       </div>
 
       <!-- Create a shelf: the primary job of this screen -->
-      <section class="mt-5 rounded-[12px] border p-5" :style="{ borderColor: lineStrong }" aria-labelledby="new-shelf-h">
-        <h2 id="new-shelf-h" class="text-[18px] font-semibold" :style="{ fontFamily: brand.fontHeading }">Start a new shelf</h2>
+      <section
+        class="mt-5 rounded-[12px] border p-5"
+        :style="{ borderColor: lineStrong }"
+        aria-labelledby="new-shelf-h"
+      >
+        <h2
+          id="new-shelf-h"
+          class="text-[18px] font-semibold"
+          :style="{ fontFamily: brand.fontHeading }"
+        >
+          Start a new shelf
+        </h2>
         <p class="mt-1 text-[14px] leading-[1.5]" :style="{ color: brand.neutralColor }">
-          Name it the way you think about it: "Reading now", "Danish crime". Each shelf holds up to {{ MAX_BOOKS_PER_SHELF }} books.
+          Name it the way you think about it: "Reading now", "Danish crime". Each shelf holds up to
+          {{ MAX_BOOKS_PER_SHELF }} books.
         </p>
         <form class="mt-2.5" novalidate @submit.prevent="createShelf">
           <Label for="shelf-name" class="block text-[12px] font-medium">Shelf name</Label>
@@ -203,26 +296,50 @@ function fillFor(shelf) {
               type="submit"
               :disabled="saving"
               class="h-11 rounded-full px-5 text-[14px] font-medium transition-opacity duration-150 disabled:opacity-60 motion-reduce:transition-none"
-              :style="{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, ...ring }"
+              :style="{
+                backgroundColor: brand.primaryColor,
+                color: brand.backgroundColor,
+                ...ring,
+              }"
             >
               <span v-if="saving">Creating...</span>
-              <span v-else class="inline-flex items-center gap-1.5"><IconPlus class="h-4 w-4" aria-hidden="true" /> Create shelf</span>
+              <span v-else class="inline-flex items-center gap-1.5"
+                ><IconPlus class="h-4 w-4" aria-hidden="true" /> Create shelf</span
+              >
             </Button>
           </div>
-          <p v-if="formError" id="shelf-name-help" class="mt-1.5 flex items-start gap-1.5 text-[14px] font-medium">
+          <p
+            v-if="formError"
+            id="shelf-name-help"
+            class="mt-1.5 flex items-start gap-1.5 text-[14px] font-medium"
+          >
             <IconAlertCircle class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{{ formError }}
           </p>
-          <p v-else id="shelf-name-help" class="mt-1.5 text-[12px]" :style="{ color: brand.neutralColor }">
-            {{ newName.trim().length }} of 100 characters used. Names must be different from your other shelves.
+          <p
+            v-else
+            id="shelf-name-help"
+            class="mt-1.5 text-[12px]"
+            :style="{ color: brand.neutralColor }"
+          >
+            {{ newName.trim().length }} of 100 characters used. Names must be different from your
+            other shelves.
           </p>
         </form>
       </section>
 
       <section class="mt-5" aria-labelledby="list-h">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="list-h" class="text-[18px] font-semibold" :style="{ fontFamily: brand.fontHeading }">All shelves</h2>
+          <h2
+            id="list-h"
+            class="text-[18px] font-semibold"
+            :style="{ fontFamily: brand.fontHeading }"
+          >
+            All shelves
+          </h2>
           <div class="flex items-center gap-2">
-            <Label for="shelf-filter" class="text-[12px]" :style="{ color: brand.neutralColor }">Find</Label>
+            <Label for="shelf-filter" class="text-[12px]" :style="{ color: brand.neutralColor }"
+              >Find</Label
+            >
             <Input
               id="shelf-filter"
               v-model="query"
@@ -236,29 +353,79 @@ function fillFor(shelf) {
 
         <!-- Loading: the list's own shape, not a spinner -->
         <ul v-if="loading" class="mt-2.5 space-y-2" aria-hidden="true">
-          <li v-for="n in 4" :key="n" class="flex items-center gap-2.5 rounded-[12px] border p-2.5" :style="{ borderColor: line }">
+          <li
+            v-for="n in 4"
+            :key="n"
+            class="flex items-center gap-2.5 rounded-[12px] border p-2.5"
+            :style="{ borderColor: line }"
+          >
             <span class="h-10 w-1 rounded-full" :style="{ backgroundColor: tint }"></span>
             <span class="flex-1 space-y-1.5">
-              <span class="block h-4 w-40 rounded-full animate-pulse motion-reduce:animate-none" :style="{ backgroundColor: tint }"></span>
-              <span class="block h-3 w-28 rounded-full animate-pulse motion-reduce:animate-none" :style="{ backgroundColor: tint }"></span>
+              <span
+                class="block h-4 w-40 rounded-full animate-pulse motion-reduce:animate-none"
+                :style="{ backgroundColor: tint }"
+              ></span>
+              <span
+                class="block h-3 w-28 rounded-full animate-pulse motion-reduce:animate-none"
+                :style="{ backgroundColor: tint }"
+              ></span>
             </span>
           </li>
         </ul>
 
         <!-- First use -->
-        <div v-else-if="shelves.length === 0" class="mt-2.5 rounded-[12px] border p-5" :style="{ borderColor: line }">
-          <Empty title="Nothing on the shelves yet" description="Your account has no shelves. Create one above and it will show up here, newest first, ready for its first book.">
+        <div
+          v-else-if="shelves.length === 0"
+          class="mt-2.5 rounded-[12px] border p-5"
+          :style="{ borderColor: line }"
+        >
+          <Empty
+            title="Nothing on the shelves yet"
+            description="Your account has no shelves. Create one above and it will show up here, newest first, ready for its first book."
+          >
             <template #action>
-              <Button class="h-11 rounded-full px-5 text-[14px]" :style="{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, ...ring }" @click="focusNew">Name your first shelf</Button>
+              <Button
+                class="h-11 rounded-full px-5 text-[14px]"
+                :style="{
+                  backgroundColor: brand.primaryColor,
+                  color: brand.backgroundColor,
+                  ...ring,
+                }"
+                @click="focusNew"
+                >Name your first shelf</Button
+              >
             </template>
           </Empty>
         </div>
 
         <!-- No match -->
-        <div v-else-if="visible.length === 0" class="mt-2.5 rounded-[12px] border p-5" :style="{ borderColor: line }">
-          <Empty title="No shelf matches that" :description="'None of your ' + shelves.length + ' shelves has “' + query.trim() + '” in its name. Try part of the name instead.'">
+        <div
+          v-else-if="visible.length === 0"
+          class="mt-2.5 rounded-[12px] border p-5"
+          :style="{ borderColor: line }"
+        >
+          <Empty
+            title="No shelf matches that"
+            :description="
+              'None of your ' +
+              shelves.length +
+              ' shelves has “' +
+              query.trim() +
+              '” in its name. Try part of the name instead.'
+            "
+          >
             <template #action>
-              <Button class="h-11 rounded-full border px-5 text-[14px]" :style="{ borderColor: lineStrong, backgroundColor: brand.backgroundColor, color: brand.primaryColor, ...ring }" @click="query = ''">Clear the search</Button>
+              <Button
+                class="h-11 rounded-full border px-5 text-[14px]"
+                :style="{
+                  borderColor: lineStrong,
+                  backgroundColor: brand.backgroundColor,
+                  color: brand.primaryColor,
+                  ...ring,
+                }"
+                @click="query = ''"
+                >Clear the search</Button
+              >
             </template>
           </Empty>
         </div>
@@ -269,11 +436,20 @@ function fillFor(shelf) {
             :key="shelf.id"
             class="rounded-[12px] border transition-all duration-200 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
             :class="shelf.fresh ? 'opacity-0 translate-y-1' : 'opacity-100 translate-y-0'"
-            :style="{ borderColor: confirmId === shelf.id || renamingId === shelf.id ? lineStrong : line }"
+            :style="{
+              borderColor: confirmId === shelf.id || renamingId === shelf.id ? lineStrong : line,
+            }"
           >
             <!-- Rename -->
-            <form v-if="renamingId === shelf.id" class="p-2.5" novalidate @submit.prevent="saveRename(shelf)">
-              <Label :for="'rename-' + shelf.id" class="block text-[12px] font-medium">New name for "{{ shelf.name }}"</Label>
+            <form
+              v-if="renamingId === shelf.id"
+              class="p-2.5"
+              novalidate
+              @submit.prevent="saveRename(shelf)"
+            >
+              <Label :for="'rename-' + shelf.id" class="block text-[12px] font-medium"
+                >New name for "{{ shelf.name }}"</Label
+              >
               <div class="mt-1.5 flex flex-col gap-2 sm:flex-row">
                 <Input
                   :id="'rename-' + shelf.id"
@@ -284,19 +460,44 @@ function fillFor(shelf) {
                   :style="{ borderColor: renameError ? brand.primaryColor : lineStrong, ...ring }"
                 />
                 <div class="flex gap-2">
-                  <Button type="submit" class="h-11 rounded-full px-5 text-[14px]" :style="{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, ...ring }">Save name</Button>
-                  <button type="button" class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-150 hover:bg-[rgba(23,23,23,0.045)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none" :style="{ borderColor: lineStrong, ...ring }" @click="renamingId = null">Cancel</button>
+                  <Button
+                    type="submit"
+                    class="h-11 rounded-full px-5 text-[14px]"
+                    :style="{
+                      backgroundColor: brand.primaryColor,
+                      color: brand.backgroundColor,
+                      ...ring,
+                    }"
+                    >Save name</Button
+                  >
+                  <button
+                    type="button"
+                    class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-150 hover:bg-[rgba(23,23,23,0.045)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none"
+                    :style="{ borderColor: lineStrong, ...ring }"
+                    @click="renamingId = null"
+                  >
+                    Cancel
+                  </button>
                 </div>
               </div>
               <p v-if="renameError" class="mt-1.5 flex items-start gap-1.5 text-[14px] font-medium">
-                <IconAlertCircle class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{{ renameError }}
+                <IconAlertCircle class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{{
+                  renameError
+                }}
               </p>
             </form>
 
             <div v-else class="flex items-stretch gap-2.5 p-2.5">
               <!-- spine: how full the shelf is, out of 50 -->
-              <span class="flex w-1 shrink-0 items-end overflow-hidden rounded-full" :style="{ backgroundColor: tint }" aria-hidden="true">
-                <span class="block w-full rounded-full transition-all duration-200 motion-reduce:transition-none" :style="{ height: fillFor(shelf) + '%', backgroundColor: brand.primaryColor }"></span>
+              <span
+                class="flex w-1 shrink-0 items-end overflow-hidden rounded-full"
+                :style="{ backgroundColor: tint }"
+                aria-hidden="true"
+              >
+                <span
+                  class="block w-full rounded-full transition-all duration-200 motion-reduce:transition-none"
+                  :style="{ height: fillFor(shelf) + '%', backgroundColor: brand.primaryColor }"
+                ></span>
               </span>
               <button
                 type="button"
@@ -307,12 +508,35 @@ function fillFor(shelf) {
                 <span class="min-w-0 flex-1">
                   <span class="flex flex-wrap items-center gap-2">
                     <span class="truncate text-[16px] font-medium">{{ shelf.name }}</span>
-                    <Badge v-if="shelf.books >= MAX_BOOKS_PER_SHELF" class="rounded-full border px-2 py-0.5 text-[12px] font-medium" :style="{ borderColor: lineStrong, backgroundColor: brand.backgroundColor, color: brand.primaryColor }">Full</Badge>
-                    <Badge v-else-if="shelf.books === 0" class="rounded-full border px-2 py-0.5 text-[12px]" :style="{ borderColor: line, backgroundColor: brand.backgroundColor, color: brand.neutralColor }">Empty</Badge>
+                    <Badge
+                      v-if="shelf.books >= MAX_BOOKS_PER_SHELF"
+                      class="rounded-full border px-2 py-0.5 text-[12px] font-medium"
+                      :style="{
+                        borderColor: lineStrong,
+                        backgroundColor: brand.backgroundColor,
+                        color: brand.primaryColor,
+                      }"
+                      >Full</Badge
+                    >
+                    <Badge
+                      v-else-if="shelf.books === 0"
+                      class="rounded-full border px-2 py-0.5 text-[12px]"
+                      :style="{
+                        borderColor: line,
+                        backgroundColor: brand.backgroundColor,
+                        color: brand.neutralColor,
+                      }"
+                      >Empty</Badge
+                    >
                   </span>
                   <span class="mt-0.5 block text-[12px]" :style="{ color: brand.neutralColor }">
-                    <template v-if="shelf.books === 0">No books yet. Open it to add the first.</template>
-                    <template v-else>{{ shelf.books }} of {{ MAX_BOOKS_PER_SHELF }} books. Last added {{ shelf.added }}.</template>
+                    <template v-if="shelf.books === 0"
+                      >No books yet. Open it to add the first.</template
+                    >
+                    <template v-else
+                      >{{ shelf.books }} of {{ MAX_BOOKS_PER_SHELF }} books. Last added
+                      {{ shelf.added }}.</template
+                    >
                   </span>
                 </span>
                 <IconChevronRight class="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -324,14 +548,18 @@ function fillFor(shelf) {
                   class="flex h-11 w-11 items-center justify-center rounded-full transition-colors duration-100 hover:bg-[rgba(23,23,23,0.045)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none"
                   :style="ring"
                   @click="startRename(shelf)"
-                ><IconEdit class="h-4 w-4" aria-hidden="true" /></button>
+                >
+                  <IconEdit class="h-4 w-4" aria-hidden="true" />
+                </button>
                 <button
                   type="button"
                   :aria-label="'Delete ' + shelf.name"
                   class="flex h-11 w-11 items-center justify-center rounded-full transition-colors duration-100 hover:bg-[rgba(23,23,23,0.045)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none"
                   :style="ring"
                   @click="confirmId = confirmId === shelf.id ? null : shelf.id"
-                ><IconTrash class="h-4 w-4" aria-hidden="true" /></button>
+                >
+                  <IconTrash class="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
             </div>
 
@@ -343,20 +571,43 @@ function fillFor(shelf) {
               :style="{ borderColor: line, backgroundColor: tint }"
             >
               <p class="text-[14px] leading-[1.5]">
-                Delete "{{ shelf.name }}" and its {{ shelf.books }} books? This is permanent. There is no trash and no undo.
+                Delete "{{ shelf.name }}" and its {{ shelf.books }} books? This is permanent. There
+                is no trash and no undo.
               </p>
               <div class="mt-2 flex flex-wrap gap-2">
-                <Button class="h-11 rounded-full px-5 text-[14px]" :style="{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, ...ring }" @click="removeShelf(shelf)">Delete shelf</Button>
-                <button type="button" class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-150 hover:bg-[rgba(255,255,255,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none" :style="{ borderColor: lineStrong, ...ring }" @click="confirmId = null">Keep it</button>
+                <Button
+                  class="h-11 rounded-full px-5 text-[14px]"
+                  :style="{
+                    backgroundColor: brand.primaryColor,
+                    color: brand.backgroundColor,
+                    ...ring,
+                  }"
+                  @click="removeShelf(shelf)"
+                  >Delete shelf</Button
+                >
+                <button
+                  type="button"
+                  class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-150 hover:bg-[rgba(255,255,255,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none"
+                  :style="{ borderColor: lineStrong, ...ring }"
+                  @click="confirmId = null"
+                >
+                  Keep it
+                </button>
               </div>
             </div>
           </li>
         </ul>
       </section>
 
-      <footer class="mt-5 border-t pt-5 text-[12px] leading-[1.5]" :style="{ borderColor: line, color: brand.neutralColor }">
+      <footer
+        class="mt-5 border-t pt-5 text-[12px] leading-[1.5]"
+        :style="{ borderColor: line, color: brand.neutralColor }"
+      >
         <p>book2 vue django. Only your own shelves and books are ever shown here.</p>
-        <p class="mt-1">Every shelf holds up to {{ MAX_BOOKS_PER_SHELF }} books. Shelves and books live in PostgreSQL and survive a restart.</p>
+        <p class="mt-1">
+          Every shelf holds up to {{ MAX_BOOKS_PER_SHELF }} books. Shelves and books live in
+          PostgreSQL and survive a restart.
+        </p>
       </footer>
     </div>
   </div>

@@ -45,12 +45,12 @@ export const Button = defineComponent({
             "focus-visible:ring-[var(--brand-primary)] focus-visible:ring-offset-2",
             "disabled:pointer-events-none disabled:opacity-50",
             BUTTON_VARIANTS[props.variant] ?? BUTTON_VARIANTS.primary,
-            BUTTON_SIZES[props.size] ?? BUTTON_SIZES.md
+            BUTTON_SIZES[props.size] ?? BUTTON_SIZES.md,
           ),
           style:
             props.variant === "primary" ? { backgroundColor: "var(--brand-primary)" } : undefined,
         },
-        slots.default?.()
+        slots.default?.(),
       );
   },
 });
@@ -68,21 +68,21 @@ function styled(name: string, tag: string, classes: string, style?: Record<strin
 export const Card = styled(
   "Card",
   "div",
-  "rounded-[var(--brand-radius)] border border-slate-200 bg-white shadow-sm"
+  "rounded-[var(--brand-radius)] border border-slate-200 bg-white shadow-sm",
 );
 export const CardHeader = styled("CardHeader", "div", "flex flex-col gap-1 p-5 pb-3");
 export const CardTitle = styled(
   "CardTitle",
   "h3",
   "text-base font-semibold tracking-tight text-slate-900",
-  { fontFamily: "var(--brand-font-heading)" }
+  { fontFamily: "var(--brand-font-heading)" },
 );
 export const CardDescription = styled("CardDescription", "p", "text-sm text-slate-500");
 export const CardContent = styled("CardContent", "div", "p-5 pt-0");
 export const CardFooter = styled(
   "CardFooter",
   "div",
-  "flex items-center gap-2 border-t border-slate-100 p-5"
+  "flex items-center gap-2 border-t border-slate-100 p-5",
 );
 
 const FIELD =
@@ -133,8 +133,8 @@ export const Select = defineComponent({
         },
         slots.default?.() ??
           props.options.map((option) =>
-            h("option", { key: option.value, value: option.value }, option.label)
-          )
+            h("option", { key: option.value, value: option.value }, option.label),
+          ),
       );
   },
 });
@@ -181,7 +181,7 @@ export const Switch = defineComponent({
               class:
                 "absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white transition-transform peer-checked:translate-x-4",
             }),
-          ]
+          ],
         ),
       ]);
   },
@@ -205,12 +205,12 @@ export const Badge = defineComponent({
         {
           class: cx(
             "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
-            BADGE_VARIANTS[props.variant] ?? BADGE_VARIANTS.default
+            BADGE_VARIANTS[props.variant] ?? BADGE_VARIANTS.default,
           ),
           style:
             props.variant === "accent" ? { backgroundColor: "var(--brand-accent)" } : undefined,
         },
-        slots.default?.()
+        slots.default?.(),
       );
   },
 });
@@ -222,7 +222,11 @@ export const Table = defineComponent({
   setup(_, { attrs, slots }) {
     return () =>
       h("div", { class: "w-full overflow-x-auto" }, [
-        h("table", { ...attrs, class: cx("w-full border-collapse text-sm", attrs.class as string) }, slots.default?.()),
+        h(
+          "table",
+          { ...attrs, class: cx("w-full border-collapse text-sm", attrs.class as string) },
+          slots.default?.(),
+        ),
       ]);
   },
 });
@@ -232,7 +236,7 @@ export const TR = styled("TR", "tr", "transition-colors hover:bg-slate-50");
 export const TH = styled(
   "TH",
   "th",
-  "px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500"
+  "px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500",
 );
 export const TD = styled("TD", "td", "px-3 py-2.5 text-slate-700");
 
@@ -252,12 +256,12 @@ export const Avatar = defineComponent({
         {
           class: cx(
             "inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full",
-            "bg-slate-200 text-xs font-medium text-slate-600"
+            "bg-slate-200 text-xs font-medium text-slate-600",
           ),
         },
         props.src
           ? [h("img", { src: props.src, alt: props.name, class: "h-full w-full object-cover" })]
-          : initials
+          : initials,
       );
     };
   },
@@ -292,12 +296,12 @@ export const Tabs = defineComponent({
                 "-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors",
                 tab.key === props.modelValue
                   ? "border-[var(--brand-primary)] text-slate-900"
-                  : "border-transparent text-slate-500 hover:text-slate-800"
+                  : "border-transparent text-slate-500 hover:text-slate-800",
               ),
             },
-            tab.label
-          )
-        )
+            tab.label,
+          ),
+        ),
       );
   },
 });
@@ -312,14 +316,18 @@ export const Stat = defineComponent({
   setup(props) {
     return () =>
       h("div", { class: "rounded-[var(--brand-radius)] border border-slate-200 bg-white p-4" }, [
-        h("p", { class: "text-xs font-medium uppercase tracking-wide text-slate-500" }, props.label),
+        h(
+          "p",
+          { class: "text-xs font-medium uppercase tracking-wide text-slate-500" },
+          props.label,
+        ),
         h(
           "p",
           {
             class: "mt-1 text-2xl font-semibold text-slate-900",
             style: { fontFamily: "var(--brand-font-heading)" },
           },
-          String(props.value)
+          String(props.value),
         ),
         props.hint ? h("p", { class: "mt-1 text-xs text-slate-500" }, props.hint) : null,
       ]);
@@ -339,7 +347,7 @@ export const Empty = defineComponent({
         {
           class: cx(
             "flex flex-col items-center justify-center gap-2 rounded-[var(--brand-radius)]",
-            "border border-dashed border-slate-300 px-6 py-12 text-center"
+            "border border-dashed border-slate-300 px-6 py-12 text-center",
           ),
         },
         [
@@ -348,7 +356,7 @@ export const Empty = defineComponent({
             ? h("p", { class: "max-w-sm text-sm text-slate-500" }, props.description)
             : null,
           slots.action?.() ?? slots.default?.(),
-        ]
+        ],
       );
   },
 });

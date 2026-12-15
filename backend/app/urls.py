@@ -2,5 +2,8 @@
 
 from django.urls import path
 
+from app.api.api import api_auth_signup
+
 urlpatterns = [
+    path("api/auth/signup", api_auth_signup),
 ]
