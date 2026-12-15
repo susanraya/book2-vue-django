@@ -10,7 +10,6 @@ import secrets
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
-from django.db import IntegrityError
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import api_view
@@ -24,6 +23,9 @@ from app.errors import (
     INVALID_CREDENTIALS,
     PASSWORD_REQUIRED,
     SESSION_INVALID,
+    SHELF_NAME_REQUIRED,
+    SHELF_NAME_TAKEN,
+    SHELF_NAME_TOO_LONG,
     TOKEN_REQUIRED,
 )
 from app.models import AuthToken, Book, Shelf, User
@@ -41,20 +43,11 @@ from app.serializers import (
     SignupRequest,
     SignupResponse,
 )
+from app.shelves.service import ShelfServiceError, create_shelf
 
 # These endpoints have no formally published error schema of their own yet (the
 # shelves/books story has not been through the API-spec step); the codes and
 # messages below follow the same ErrorOut shape every other endpoint uses.
-SHELF_NAME_INVALID = {
-    "status": 400,
-    "code": "shelf_name_invalid",
-    "message": "Shelf name must be between 1 and 100 characters.",
-}
-SHELF_NAME_TAKEN = {
-    "status": 409,
-    "code": "shelf_name_taken",
-    "message": "A shelf with this name already exists.",
-}
 SHELF_NOT_FOUND = {
     "status": 404,
     "code": "shelf_not_found",
@@ -217,8 +210,8 @@ def _get_owned_book(user: User, id: str) -> Book | None:
 @extend_schema(
     methods=["POST"],
     operation_id="post_api_shelves",
-    request=OpenApiTypes.OBJECT,
-    responses=OpenApiTypes.OBJECT,
+    request=ShelfRequest,
+    responses={201: ShelfOut, 400: ErrorOut, 401: ErrorOut, 409: ErrorOut},
 )
 @api_view(["GET", "POST"])
 def api_shelves(request: Request) -> Response:
@@ -231,19 +224,10 @@ def api_shelves(request: Request) -> Response:
         shelves = Shelf.objects.filter(user=user).order_by("id")
         return Response([_shelf_out(shelf) for shelf in shelves], status=200)
 
-    serializer = ShelfRequest(data=request.data)
-    if not serializer.is_valid():
-        return _error_response(SHELF_NAME_INVALID)
-    name = serializer.validated_data["name"]
-    if not (1 <= len(name) <= 100):
-        return _error_response(SHELF_NAME_INVALID)
-    if Shelf.objects.filter(user=user, name=name).exists():
-        return _error_response(SHELF_NAME_TAKEN)
-
     try:
-        shelf = Shelf.objects.create(user=user, name=name)
-    except IntegrityError:
-        return _error_response(SHELF_NAME_TAKEN)
+        shelf = create_shelf(user, request.data)
+    except ShelfServiceError as exc:
+        return _error_response(exc.error)
     return Response(_shelf_out(shelf), status=201)
 
 
@@ -273,10 +257,13 @@ def api_shelves_by_id(request: Request, id: str) -> Response:
 
     serializer = ShelfRequest(data=request.data)
     if not serializer.is_valid():
-        return _error_response(SHELF_NAME_INVALID)
+        errors = serializer.errors
+        if "name" in errors:
+            codes = [getattr(detail, "code", None) for detail in errors["name"]]
+            if "max_length" in codes:
+                return _error_response(SHELF_NAME_TOO_LONG)
+        return _error_response(SHELF_NAME_REQUIRED)
     name = serializer.validated_data["name"]
-    if not (1 <= len(name) <= 100):
-        return _error_response(SHELF_NAME_INVALID)
     if Shelf.objects.filter(user=user, name=name).exclude(pk=shelf.pk).exists():
         return _error_response(SHELF_NAME_TAKEN)
 

@@ -34,6 +34,81 @@ beforeEach(() => {
   window.localStorage.clear();
 });
 
+function findShelfNameInput(wrapper: Awaited<ReturnType<typeof mountShelves>>["wrapper"]) {
+  return wrapper.find("#shelf-name");
+}
+
+function findCreateForm(wrapper: Awaited<ReturnType<typeof mountShelves>>["wrapper"]) {
+  return wrapper.find("form");
+}
+
+describe("Shelves - create a shelf", () => {
+  it("[AC-010] creates the shelf with a 1-100 character name and it appears in the list", async () => {
+    const { wrapper } = await mountShelves();
+    const name = "Reading now " + crypto.randomUUID().slice(0, 8);
+    vi.mocked(api.POST).mockResolvedValue({
+      data: { id: 999, name, book_count: 0 },
+      error: undefined,
+      response: { status: 201 } as Response,
+    } as never);
+
+    await findShelfNameInput(wrapper).setValue(name);
+    await findCreateForm(wrapper).trigger("submit");
+    await flushPromises();
+
+    expect(api.POST).toHaveBeenCalledWith("/api/shelves", { body: { name } });
+    expect(wrapper.text()).toContain(name);
+  });
+
+  it("[AC-011] shows 'name is taken' and does not add the shelf when the name is already used", async () => {
+    const { wrapper } = await mountShelves();
+    const name = "Danish crime " + crypto.randomUUID().slice(0, 8);
+    vi.mocked(api.POST).mockResolvedValue({
+      data: undefined,
+      error: { code: "shelf_name_taken", message: "Name is taken." },
+      response: { status: 409 } as Response,
+    } as never);
+
+    await findShelfNameInput(wrapper).setValue(name);
+    await findCreateForm(wrapper).trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Name is taken.");
+    expect(wrapper.text()).not.toContain('Shelf "' + name + '" created.');
+  });
+
+  it("[AC-012] shows that the name is required when the name is empty", async () => {
+    const { wrapper } = await mountShelves();
+    vi.mocked(api.POST).mockResolvedValue({
+      data: undefined,
+      error: { code: "shelf_name_required", message: "Name is required." },
+      response: { status: 400 } as Response,
+    } as never);
+
+    await findShelfNameInput(wrapper).setValue("");
+    await findCreateForm(wrapper).trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Name is required.");
+  });
+
+  it("[AC-012] shows that the name must be at most 100 characters when it is too long", async () => {
+    const { wrapper } = await mountShelves();
+    const tooLong = "a".repeat(101);
+    vi.mocked(api.POST).mockResolvedValue({
+      data: undefined,
+      error: { code: "shelf_name_too_long", message: "Name must be at most 100 characters." },
+      response: { status: 400 } as Response,
+    } as never);
+
+    await findShelfNameInput(wrapper).setValue(tooLong);
+    await findCreateForm(wrapper).trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Name must be at most 100 characters.");
+  });
+});
+
 describe("Shelves - sign out", () => {
   it("[AC-007] ends the session and returns to the sign-in page on success", async () => {
     const token = crypto.randomUUID();

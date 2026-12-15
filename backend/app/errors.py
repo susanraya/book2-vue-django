@@ -46,3 +46,21 @@ SESSION_INVALID = {
     "code": "session_invalid",
     "message": "Your session has ended. Please sign in again.",
 }
+
+SHELF_NAME_REQUIRED = {
+    "status": 400,
+    "code": "shelf_name_required",
+    "message": "Name is required.",
+}
+
+SHELF_NAME_TOO_LONG = {
+    "status": 400,
+    "code": "shelf_name_too_long",
+    "message": "Name must be at most 100 characters.",
+}
+
+SHELF_NAME_TAKEN = {
+    "status": 409,
+    "code": "shelf_name_taken",
+    "message": "Name is taken.",
+}

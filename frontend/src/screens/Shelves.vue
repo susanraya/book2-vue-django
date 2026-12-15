@@ -83,36 +83,39 @@ function refresh() {
   }, 600);
 }
 
-function createShelf() {
+// AC-010/AC-011/AC-012: create the shelf through the real API. The server is the single
+// source of truth for the 1-100 character rule and for per-user name uniqueness, so the
+// screen shows whatever message it returns rather than re-guessing the rule locally.
+async function createShelf() {
   const name = newName.value.trim();
-  if (!name) {
-    formError.value = "Give the shelf a name. Up to 100 characters.";
-    return;
-  }
-  if (name.length > 100) {
-    formError.value =
-      "That name is " + name.length + " characters. A shelf name can be at most 100.";
-    return;
-  }
-  if (shelves.value.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
-    formError.value = 'That name is taken. You already have a shelf called "' + name + '".';
-    return;
-  }
   formError.value = "";
   saving.value = true;
-  later(() => {
-    const id = Math.max(0, ...shelves.value.map((s) => s.id)) + 1;
-    shelves.value.unshift({ id, name, books: 0, added: null, fresh: true });
-    saving.value = false;
+  try {
+    const { data, error } = await api.POST("/api/shelves", { body: { name } });
+    if (error) {
+      formError.value = error.message;
+      return;
+    }
+    shelves.value.unshift({
+      id: data.id,
+      name: data.name,
+      books: data.book_count,
+      added: null,
+      fresh: true,
+    });
     newName.value = "";
-    say('Shelf "' + name + '" created.');
+    say('Shelf "' + data.name + '" created.');
     nextTick(() => {
-      const row = shelves.value.find((s) => s.id === id);
+      const row = shelves.value.find((s) => s.id === data.id);
       later(() => {
         if (row) row.fresh = false;
       }, 30);
     });
-  }, 380);
+  } catch {
+    formError.value = "Something went wrong creating the shelf. Please try again.";
+  } finally {
+    saving.value = false;
+  }
 }
 
 function startRename(shelf) {
