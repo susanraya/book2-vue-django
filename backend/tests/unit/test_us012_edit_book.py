@@ -58,6 +58,28 @@ def test_ac028_rejects_editing_a_book_not_owned_by_the_user_with_404() -> None:
 
 
 @pytest.mark.django_db
+def test_ac035_editing_a_not_owned_book_is_refused_and_leaves_it_unchanged() -> None:
+    owner = User.objects.create(email="carlos@example.com", password_hash="x")
+    other = User.objects.create(email="maria@example.com", password_hash="x")
+    shelf = Shelf.objects.create(user=owner, name="Classics")
+    book = Book.objects.create(
+        shelf=shelf, title="Foundation", author="Isaac Asimov", is_read=False
+    )
+
+    request = _signed_in_patch(
+        other, book.id, {"title": "Changed Title", "author": "Changed Author"}
+    )
+    response = api_books_by_id(request, str(book.id))
+
+    assert response.status_code == 404
+    assert set(response.data.keys()) == {"code", "message"}
+    assert "Foundation" not in str(response.data)
+    book.refresh_from_db()
+    assert book.title == "Foundation"
+    assert book.author == "Isaac Asimov"
+
+
+@pytest.mark.django_db
 def test_ac029_rejects_an_empty_title_and_keeps_the_book_unchanged() -> None:
     user = User.objects.create(email="maria@example.com", password_hash="x")
     shelf = Shelf.objects.create(user=user, name="Classics")

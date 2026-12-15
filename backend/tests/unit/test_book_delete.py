@@ -62,6 +62,23 @@ def test_ac031_rejects_a_not_owned_book_with_404_and_leaves_it_intact() -> None:
 
 
 @pytest.mark.django_db
+def test_ac034_deleting_a_not_owned_book_reveals_no_detail_about_it() -> None:
+    owner = User.objects.create(email="bob@example.com", password_hash="x")
+    other = User.objects.create(email="alice@example.com", password_hash="x")
+    shelf = Shelf.objects.create(user=owner, name="Sci-Fi Reads")
+    book = Book.objects.create(shelf=shelf, title="Foundation", author="Isaac Asimov")
+
+    request = _signed_in_delete(other, book.id)
+    response = api_books_by_id(request, str(book.id))
+
+    assert response.status_code == 404
+    assert set(response.data.keys()) == {"code", "message"}
+    assert "Foundation" not in str(response.data)
+    assert "Isaac Asimov" not in str(response.data)
+    assert Book.objects.filter(pk=book.id, title="Foundation", author="Isaac Asimov").exists()
+
+
+@pytest.mark.django_db
 def test_ac031_rejects_delete_without_a_session() -> None:
     user = User.objects.create(email="dana@example.com", password_hash="x")
     shelf = Shelf.objects.create(user=user, name="To Read")

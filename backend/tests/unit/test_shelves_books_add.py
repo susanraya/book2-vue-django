@@ -126,3 +126,20 @@ def test_rejects_adding_a_book_to_a_shelf_owned_by_another_user() -> None:
     assert response.status_code == 404
     assert response.data["code"] == "shelf_not_found"
     assert shelf.books.count() == 0
+
+
+@pytest.mark.django_db
+def test_ac035_adding_a_book_to_a_not_owned_shelf_reveals_no_detail_and_adds_nothing() -> None:
+    owner = User.objects.create(email="bob@example.com", password_hash="x")
+    other = User.objects.create(email="alice@example.com", password_hash="x")
+    shelf = Shelf.objects.create(user=owner, name="Sci-Fi Reads")
+    Book.objects.create(shelf=shelf, title="Foundation", author="Isaac Asimov")
+
+    request = _signed_in_post(other, shelf.id, {"title": "Intruder Book", "author": "Nobody"})
+    response = api_shelves_by_id_books(request, str(shelf.id))
+
+    assert response.status_code == 404
+    assert set(response.data.keys()) == {"code", "message"}
+    assert "Sci-Fi Reads" not in str(response.data)
+    assert shelf.books.count() == 1
+    assert not Book.objects.filter(title="Intruder Book").exists()
