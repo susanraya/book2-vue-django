@@ -215,4 +215,14 @@ describe("SignIn - sign in", () => {
     }
     expect(wrapper.text()).toContain("This version sends no email, so there is no reset link.");
   });
+
+  it("[AC-042] has no payment/billing or file-upload feature on the sign-in/create-account screen", async () => {
+    const wrapper = await mountSignIn();
+    await goToSignup(wrapper);
+
+    expect(wrapper.find("input[type='file']").exists()).toBe(false);
+    expect(wrapper.text()).not.toMatch(
+      /\b(price|pricing|billing|payment|checkout|card number|invoice|subscription|upload|cover image)\b/i,
+    );
+  });
 });

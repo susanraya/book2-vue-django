@@ -401,3 +401,14 @@ describe("Shelves - sign out", () => {
     expect(router.currentRoute.value.path).toBe("/sign-in");
   });
 });
+
+describe("Shelves - no out-of-scope features", () => {
+  it("[AC-042] has no payment/billing or file-upload feature on the shelves screen", async () => {
+    const { wrapper } = await mountShelves();
+
+    expect(wrapper.find("input[type='file']").exists()).toBe(false);
+    expect(wrapper.text()).not.toMatch(
+      /\b(price|pricing|billing|payment|checkout|card|invoice|subscription|upload|cover image)\b/i,
+    );
+  });
+});
