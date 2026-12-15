@@ -84,4 +84,10 @@ class BookPatchRequest(serializers.Serializer):
 
     title = serializers.CharField(required=False)
     author = serializers.CharField(required=False)
-    read = serializers.BooleanField(required=False)
+    is_read = serializers.BooleanField(required=False)
+
+
+class BookDeleteResponse(serializers.Serializer):
+    """DELETE /api/books/{id} 200 response: confirms the book was permanently removed."""
+
+    deleted = serializers.BooleanField()

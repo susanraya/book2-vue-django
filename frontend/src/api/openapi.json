@@ -208,20 +208,17 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object",
-                                "additionalProperties": {}
+                                "$ref": "#/components/schemas/PatchedBookPatchRequest"
                             }
                         },
                         "application/x-www-form-urlencoded": {
                             "schema": {
-                                "type": "object",
-                                "additionalProperties": {}
+                                "$ref": "#/components/schemas/PatchedBookPatchRequest"
                             }
                         },
                         "multipart/form-data": {
                             "schema": {
-                                "type": "object",
-                                "additionalProperties": {}
+                                "$ref": "#/components/schemas/PatchedBookPatchRequest"
                             }
                         }
                     }
@@ -234,8 +231,37 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "additionalProperties": {}
+                                    "$ref": "#/components/schemas/BookOut"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorOut"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorOut"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorOut"
                                 }
                             }
                         },
@@ -263,8 +289,35 @@
                     {}
                 ],
                 "responses": {
-                    "204": {
-                        "description": "No response body"
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BookDeleteResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorOut"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorOut"
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
@@ -541,8 +594,30 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "additionalProperties": {}
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/BookOut"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorOut"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorOut"
                                 }
                             }
                         },
@@ -570,34 +645,71 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object",
-                                "additionalProperties": {}
+                                "$ref": "#/components/schemas/BookRequest"
                             }
                         },
                         "application/x-www-form-urlencoded": {
                             "schema": {
-                                "type": "object",
-                                "additionalProperties": {}
+                                "$ref": "#/components/schemas/BookRequest"
                             }
                         },
                         "multipart/form-data": {
                             "schema": {
-                                "type": "object",
-                                "additionalProperties": {}
+                                "$ref": "#/components/schemas/BookRequest"
                             }
                         }
-                    }
+                    },
+                    "required": true
                 },
                 "security": [
                     {}
                 ],
                 "responses": {
-                    "200": {
+                    "201": {
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "additionalProperties": {}
+                                    "$ref": "#/components/schemas/BookOut"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorOut"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorOut"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorOut"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorOut"
                                 }
                             }
                         },
@@ -609,6 +721,62 @@
     },
     "components": {
         "schemas": {
+            "BookDeleteResponse": {
+                "type": "object",
+                "description": "DELETE /api/books/{id} 200 response: confirms the book was permanently removed.",
+                "properties": {
+                    "deleted": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "deleted"
+                ]
+            },
+            "BookOut": {
+                "type": "object",
+                "description": "A book as returned by the books endpoints.",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "author": {
+                        "type": "string"
+                    },
+                    "is_read": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "author",
+                    "id",
+                    "is_read",
+                    "title"
+                ]
+            },
+            "BookRequest": {
+                "type": "object",
+                "description": "POST /api/shelves/{id}/books request body.",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "author": {
+                        "type": "string"
+                    },
+                    "is_read": {
+                        "type": "boolean",
+                        "default": false
+                    }
+                },
+                "required": [
+                    "author",
+                    "title"
+                ]
+            },
             "ErrorOut": {
                 "type": "object",
                 "description": "The shape of every error response, whatever the endpoint.",
@@ -624,6 +792,21 @@
                     "code",
                     "message"
                 ]
+            },
+            "PatchedBookPatchRequest": {
+                "type": "object",
+                "description": "PATCH /api/books/{id} request body: all fields optional.",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "author": {
+                        "type": "string"
+                    },
+                    "is_read": {
+                        "type": "boolean"
+                    }
+                }
             },
             "PatchedShelfRequest": {
                 "type": "object",

@@ -10,19 +10,22 @@ import secrets
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
-from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from app.books.service import BookServiceError, delete_book, update_book
 from app.errors import (
+    BOOK_FIELDS_REQUIRED,
+    BOOK_NOT_FOUND,
     EMAIL_ALREADY_REGISTERED,
     EMAIL_INVALID,
     EMAIL_REQUIRED,
     INVALID_CREDENTIALS,
     PASSWORD_REQUIRED,
     SESSION_INVALID,
+    SHELF_FULL,
     SHELF_NAME_REQUIRED,
     SHELF_NAME_TAKEN,
     SHELF_NAME_TOO_LONG,
@@ -31,6 +34,7 @@ from app.errors import (
 )
 from app.models import AuthToken, Book, Shelf, User
 from app.serializers import (
+    BookDeleteResponse,
     BookOut,
     BookPatchRequest,
     BookRequest,
@@ -45,25 +49,6 @@ from app.serializers import (
     SignupResponse,
 )
 from app.shelves.service import ShelfServiceError, create_shelf
-
-# This endpoint has no formally published error schema of its own yet (the
-# books story has not been through the API-spec step); the code and message
-# below follow the same ErrorOut shape every other endpoint uses.
-BOOK_FIELDS_REQUIRED = {
-    "status": 400,
-    "code": "book_fields_invalid",
-    "message": "Title and author are required.",
-}
-SHELF_FULL = {
-    "status": 409,
-    "code": "shelf_full",
-    "message": "This shelf is full.",
-}
-BOOK_NOT_FOUND = {
-    "status": 404,
-    "code": "book_not_found",
-    "message": "Book not found.",
-}
 
 
 def _error_response(error: dict) -> Response:
@@ -291,13 +276,15 @@ def api_shelves_by_id(request: Request, id: str) -> Response:
 
 
 @extend_schema(
-    methods=["GET"], operation_id="get_api_shelves_by_id_books", responses=OpenApiTypes.OBJECT
+    methods=["GET"],
+    operation_id="get_api_shelves_by_id_books",
+    responses={200: BookOut(many=True), 401: ErrorOut, 404: ErrorOut},
 )
 @extend_schema(
     methods=["POST"],
     operation_id="post_api_shelves_by_id_books",
-    request=OpenApiTypes.OBJECT,
-    responses=OpenApiTypes.OBJECT,
+    request=BookRequest,
+    responses={201: BookOut, 400: ErrorOut, 401: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 @api_view(["GET", "POST"])
 def api_shelves_by_id_books(request: Request, id: str) -> Response:
@@ -333,11 +320,13 @@ def api_shelves_by_id_books(request: Request, id: str) -> Response:
 @extend_schema(
     methods=["PATCH"],
     operation_id="patch_api_books_by_id",
-    request=OpenApiTypes.OBJECT,
-    responses=OpenApiTypes.OBJECT,
+    request=BookPatchRequest,
+    responses={200: BookOut, 400: ErrorOut, 401: ErrorOut, 404: ErrorOut},
 )
 @extend_schema(
-    methods=["DELETE"], operation_id="delete_api_books_by_id", responses=OpenApiTypes.OBJECT
+    methods=["DELETE"],
+    operation_id="delete_api_books_by_id",
+    responses={200: BookDeleteResponse, 401: ErrorOut, 404: ErrorOut},
 )
 @api_view(["PATCH", "DELETE"])
 def api_books_by_id(request: Request, id: str) -> Response:
@@ -351,29 +340,12 @@ def api_books_by_id(request: Request, id: str) -> Response:
         return _error_response(BOOK_NOT_FOUND)
 
     if request.method == "DELETE":
-        book.delete()
-        return Response(status=204)
+        delete_book(book)
+        return Response(BookDeleteResponse({"deleted": True}).data, status=200)
 
-    serializer = BookPatchRequest(data=request.data)
-    if not serializer.is_valid():
-        return _error_response(BOOK_FIELDS_REQUIRED)
-    data = serializer.validated_data
-    has_title = "title" in data
-    has_author = "author" in data
-    if has_title != has_author:
-        return _error_response(BOOK_FIELDS_REQUIRED)
-    if has_title and (not data["title"] or not data["author"]):
-        return _error_response(BOOK_FIELDS_REQUIRED)
-
-    update_fields = []
-    if has_title:
-        book.title = data["title"]
-        book.author = data["author"]
-        update_fields += ["title", "author"]
-    if "read" in data:
-        book.is_read = data["read"]
-        update_fields.append("is_read")
-    if update_fields:
-        book.save(update_fields=update_fields)
+    try:
+        book = update_book(book, request.data)
+    except BookServiceError as exc:
+        return _error_response(exc.error)
 
     return Response(_book_out(book), status=200)

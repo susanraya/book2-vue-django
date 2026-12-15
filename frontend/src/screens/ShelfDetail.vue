@@ -4,6 +4,7 @@ import { Button, Input, Label, Badge, Tabs, Empty } from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
 
 const { IconPlus, IconCheck, IconClock, IconTrash, IconEdit, IconArrowLeft, IconAlertCircle } =
   Icons;
@@ -18,107 +19,53 @@ const faint = brand.neutralColor + "22";
 
 const shelf = { id: 4, user_id: 11, name: "Winter reading", created_at: "2026-11-02T18:20:00" };
 
-const books = ref([
-  {
-    id: 908,
-    shelf_id: 4,
-    title: "Piranesi",
-    author: "Susanna Clarke",
-    is_read: false,
-    created_at: "2026-12-12T09:14:00",
-  },
-  {
-    id: 907,
-    shelf_id: 4,
-    title: "A Fortunate Woman",
-    author: "Polly Morland",
-    is_read: true,
-    created_at: "2026-12-10T21:02:00",
-  },
-  {
-    id: 905,
-    shelf_id: 4,
-    title: "The Overstory",
-    author: "Richard Powers",
-    is_read: false,
-    created_at: "2026-12-09T08:40:00",
-  },
-  {
-    id: 903,
-    shelf_id: 4,
-    title: "Shuggie Bain",
-    author: "Douglas Stuart",
-    is_read: true,
-    created_at: "2026-12-06T19:55:00",
-  },
-  {
-    id: 899,
-    shelf_id: 4,
-    title: "The Dawn of Everything",
-    author: "David Graeber and David Wengrow",
-    is_read: false,
-    created_at: "2026-12-03T12:11:00",
-  },
-  {
-    id: 894,
-    shelf_id: 4,
-    title: "Small Things Like These",
-    author: "Claire Keegan",
-    is_read: true,
-    created_at: "2026-11-29T07:30:00",
-  },
-  {
-    id: 890,
-    shelf_id: 4,
-    title: "Checkout 19",
-    author: "Claire-Louise Bennett",
-    is_read: false,
-    created_at: "2026-11-25T22:18:00",
-  },
-  {
-    id: 885,
-    shelf_id: 4,
-    title: "The Left Hand of Darkness",
-    author: "Ursula K. Le Guin",
-    is_read: true,
-    created_at: "2026-11-20T16:05:00",
-  },
-]);
-let nextId = 920;
+// AC-024: the shelf's books, newest-added first. The server is the one place that order
+// is decided (GET returns them newest-first already), so the list is shown in the order
+// the response arrives in, never re-sorted here.
+const books = ref([]);
 
 const phase = ref("loading");
 const syncState = ref("fresh");
-const lastSynced = ref("10:42");
-let firstRefresh = true;
-let bootTimer = null;
-let syncTimer = null;
+const lastSynced = ref("");
 let toastTimer = null;
 
-onMounted(() => {
-  bootTimer = setTimeout(() => {
+async function loadBooks() {
+  try {
+    const { data, error } = await api.GET("/api/shelves/{id}/books", {
+      params: { path: { id: String(shelf.id) } },
+    });
+    if (error) {
+      syncState.value = "offline";
+      return;
+    }
+    books.value = (data ?? []).map((b) => ({
+      id: b.id,
+      title: b.title,
+      author: b.author,
+      is_read: b.is_read,
+    }));
+    syncState.value = "fresh";
+    const d = new Date();
+    lastSynced.value =
+      String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  } catch {
+    syncState.value = "offline";
+  } finally {
     phase.value = "ready";
-  }, 700);
+  }
+}
+
+onMounted(() => {
+  loadBooks();
 });
 onUnmounted(() => {
-  clearTimeout(bootTimer);
-  clearTimeout(syncTimer);
   clearTimeout(toastTimer);
 });
 
 function refresh() {
   if (syncState.value === "syncing") return;
   syncState.value = "syncing";
-  syncTimer = setTimeout(() => {
-    if (firstRefresh) {
-      firstRefresh = false;
-      syncState.value = "offline";
-    } else {
-      syncState.value = "fresh";
-      const d = new Date();
-      lastSynced.value =
-        String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-    }
-  }, 900);
+  loadBooks();
 }
 
 const toast = ref("");
@@ -157,65 +104,94 @@ const tabs = computed(() => [
   { key: "read", label: "Read " + readCount.value },
 ]);
 const visible = computed(() => {
-  const list = [...books.value].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  if (tab.value === "read") return list.filter((b) => b.is_read);
-  if (tab.value === "unread") return list.filter((b) => !b.is_read);
-  return list;
+  if (tab.value === "read") return books.value.filter((b) => b.is_read);
+  if (tab.value === "unread") return books.value.filter((b) => !b.is_read);
+  return books.value;
 });
-
-const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-function added(iso) {
-  const d = new Date(iso);
-  return "Added " + d.getDate() + " " + months[d.getMonth()] + " " + d.getFullYear();
-}
 
 const form = reactive({ title: "", author: "" });
 const formError = reactive({ title: "", author: "", shelf: "" });
 const titleEl = ref(null);
 const enteringId = ref(null);
+const adding = ref(false);
 
 function focusTitle() {
   if (titleEl.value && titleEl.value.focus) titleEl.value.focus();
 }
 
-function addBook() {
+// AC-021/AC-022/AC-023: title and author are checked locally first so a missing field
+// never reaches the server; whether the shelf is already at MAX_BOOKS_PER_SHELF is decided
+// by the server, the one place that count is authoritative, so its message is shown as is.
+async function addBook() {
   formError.title = form.title.trim() ? "" : "Give the book a title.";
   formError.author = form.author.trim() ? "" : "Name the author.";
-  formError.shelf = isFull.value
-    ? "This shelf is full. Every shelf holds " +
-      MAX_BOOKS_PER_SHELF +
-      " books. Delete one to make room."
-    : "";
-  if (formError.title || formError.author || formError.shelf) return;
-  const book = {
-    id: nextId++,
-    shelf_id: shelf.id,
-    title: form.title.trim(),
-    author: form.author.trim(),
-    is_read: false,
-    created_at: new Date().toISOString(),
-  };
-  books.value.unshift(book);
-  enteringId.value = book.id;
-  form.title = "";
-  form.author = "";
-  if (tab.value === "read") tab.value = "all";
-  say("Added " + book.title + " to " + shelf.name);
-  nextTick(() =>
-    requestAnimationFrame(() => {
-      enteringId.value = null;
-    }),
-  );
+  formError.shelf = "";
+  if (formError.title || formError.author) return;
+  if (adding.value) return;
+  adding.value = true;
+  try {
+    const { data, error } = await api.POST("/api/shelves/{id}/books", {
+      params: { path: { id: String(shelf.id) } },
+      body: { title: form.title.trim(), author: form.author.trim() },
+    });
+    if (error) {
+      formError.shelf = error.message || "Something went wrong adding the book. Please try again.";
+      return;
+    }
+    const book = {
+      id: data.id,
+      title: data.title,
+      author: data.author,
+      is_read: data.is_read,
+    };
+    books.value.unshift(book);
+    enteringId.value = book.id;
+    form.title = "";
+    form.author = "";
+    if (tab.value === "read") tab.value = "all";
+    say("Added " + book.title + " to " + shelf.name);
+    nextTick(() =>
+      requestAnimationFrame(() => {
+        enteringId.value = null;
+      }),
+    );
+  } catch {
+    formError.shelf = "Something went wrong adding the book. Please try again.";
+  } finally {
+    adding.value = false;
+  }
 }
 
-function toggleRead(b) {
-  b.is_read = !b.is_read;
-  say(b.title + (b.is_read ? " is marked read" : " is back on the to-read list"));
+const togglingId = ref(null);
+
+// AC-026/AC-027: the toggle is sent to the server and the status shown is the one the
+// server confirms back, not an assumption; a failed request leaves the book as it was.
+async function toggleRead(b) {
+  if (togglingId.value === b.id) return;
+  const next = !b.is_read;
+  togglingId.value = b.id;
+  try {
+    const { data, error } = await api.PATCH("/api/books/{id}", {
+      params: { path: { id: String(b.id) } },
+      body: { is_read: next },
+    });
+    if (error) {
+      say(error.message || "Something went wrong updating the book. Please try again.");
+      return;
+    }
+    b.is_read = data.is_read;
+    say(b.title + (b.is_read ? " is marked read" : " is back on the to-read list"));
+  } catch {
+    say("Something went wrong updating the book. Please try again.");
+  } finally {
+    togglingId.value = null;
+  }
 }
 
 const editingId = ref(null);
 const edit = reactive({ title: "", author: "" });
-const editError = reactive({ title: "", author: "" });
+const editError = reactive({ title: "", author: "", shelf: "" });
+const savingEdit = ref(false);
 function startEdit(b) {
   pendingDelete.value = null;
   editingId.value = b.id;
@@ -223,22 +199,63 @@ function startEdit(b) {
   edit.author = b.author;
   editError.title = "";
   editError.author = "";
+  editError.shelf = "";
 }
-function saveEdit(b) {
+
+// AC-028/AC-029: title and author are checked locally first so a missing field never
+// reaches the server; the edit is only applied once the server confirms it.
+async function saveEdit(b) {
   editError.title = edit.title.trim() ? "" : "Give the book a title.";
   editError.author = edit.author.trim() ? "" : "Name the author.";
+  editError.shelf = "";
   if (editError.title || editError.author) return;
-  b.title = edit.title.trim();
-  b.author = edit.author.trim();
-  editingId.value = null;
-  say("Saved changes to " + b.title);
+  if (savingEdit.value) return;
+  savingEdit.value = true;
+  try {
+    const { data, error } = await api.PATCH("/api/books/{id}", {
+      params: { path: { id: String(b.id) } },
+      body: { title: edit.title.trim(), author: edit.author.trim() },
+    });
+    if (error) {
+      editError.shelf = error.message || "Something went wrong saving the book. Please try again.";
+      return;
+    }
+    b.title = data.title;
+    b.author = data.author;
+    editingId.value = null;
+    say("Saved changes to " + b.title);
+  } catch {
+    editError.shelf = "Something went wrong saving the book. Please try again.";
+  } finally {
+    savingEdit.value = false;
+  }
 }
 
 const pendingDelete = ref(null);
-function confirmDelete(b) {
-  books.value = books.value.filter((x) => x.id !== b.id);
-  pendingDelete.value = null;
-  say("Deleted " + b.title);
+const deletingId = ref(null);
+
+// AC-030/AC-031/AC-032: the confirmation prompt is shown before anything is sent to the
+// server; the book is only removed once the server confirms the deletion, and cancelling
+// leaves the book on the shelf untouched.
+async function confirmDelete(b) {
+  if (deletingId.value === b.id) return;
+  deletingId.value = b.id;
+  try {
+    const { error } = await api.DELETE("/api/books/{id}", {
+      params: { path: { id: String(b.id) } },
+    });
+    if (error) {
+      say(error.message || "Something went wrong deleting the book. Please try again.");
+      return;
+    }
+    books.value = books.value.filter((x) => x.id !== b.id);
+    pendingDelete.value = null;
+    say("Deleted " + b.title);
+  } catch {
+    say("Something went wrong deleting the book. Please try again.");
+  } finally {
+    deletingId.value = null;
+  }
 }
 </script>
 
@@ -403,12 +420,12 @@ function confirmDelete(b) {
         <div class="mt-5 flex flex-wrap items-center gap-4">
           <Button
             type="submit"
-            :disabled="isFull"
+            :disabled="adding"
             class="inline-flex h-11 items-center gap-2 rounded-full px-5 text-[14px] font-medium transition-opacity duration-100 ease-[cubic-bezier(0.4,0,0.2,1)] hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
             :style="{ backgroundColor: brand.primaryColor, color: brand.backgroundColor }"
           >
             <IconPlus class="h-4 w-4" aria-hidden="true" />
-            Add to shelf
+            {{ adding ? "Adding..." : "Add to shelf" }}
           </Button>
           <span class="text-[12px]" :style="{ color: muted, fontVariantNumeric: 'tabular-nums' }">
             {{ isFull ? "Shelf is full" : freeSlots + " slots left on this shelf" }}
@@ -554,13 +571,22 @@ function confirmDelete(b) {
                   </p>
                 </div>
               </div>
+              <p
+                v-if="editError.shelf"
+                class="mt-4 rounded-[12px] border p-3 text-[14px]"
+                :style="{ borderColor: brand.primaryColor }"
+                role="alert"
+              >
+                {{ editError.shelf }}
+              </p>
               <div class="mt-4 flex flex-wrap gap-3">
                 <Button
                   type="submit"
-                  class="inline-flex h-11 items-center rounded-full px-5 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                  :disabled="savingEdit"
+                  class="inline-flex h-11 items-center rounded-full px-5 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
                   :style="{ backgroundColor: brand.primaryColor, color: brand.backgroundColor }"
                 >
-                  Save changes
+                  {{ savingEdit ? "Saving..." : "Save changes" }}
                 </Button>
                 <Button
                   type="button"
@@ -581,15 +607,17 @@ function confirmDelete(b) {
               </p>
               <div class="mt-4 flex flex-wrap gap-3">
                 <Button
-                  class="inline-flex h-11 items-center gap-2 rounded-full px-5 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                  :disabled="deletingId === b.id"
+                  class="inline-flex h-11 items-center gap-2 rounded-full px-5 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
                   :style="{ backgroundColor: brand.primaryColor, color: brand.backgroundColor }"
                   @click="confirmDelete(b)"
                 >
                   <IconTrash class="h-4 w-4" aria-hidden="true" />
-                  Delete permanently
+                  {{ deletingId === b.id ? "Deleting..." : "Delete permanently" }}
                 </Button>
                 <Button
-                  class="inline-flex h-11 items-center rounded-full border px-4 text-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                  :disabled="deletingId === b.id"
+                  class="inline-flex h-11 items-center rounded-full border px-4 text-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
                   :style="{ borderColor: line }"
                   @click="pendingDelete = null"
                 >
@@ -622,13 +650,13 @@ function confirmDelete(b) {
                     <IconCheck v-if="b.is_read" class="h-3 w-3" aria-hidden="true" />
                     {{ b.is_read ? "Read" : "Not read" }}
                   </Badge>
-                  <span>{{ added(b.created_at) }}</span>
                 </p>
               </div>
               <div class="flex items-center gap-2">
                 <Button
-                  class="inline-flex h-11 items-center rounded-full border px-4 text-[14px] transition-colors duration-100 ease-[cubic-bezier(0.4,0,0.2,1)] hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                  class="inline-flex h-11 items-center rounded-full border px-4 text-[14px] transition-colors duration-100 ease-[cubic-bezier(0.4,0,0.2,1)] hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
                   :style="{ borderColor: lineStrong }"
+                  :disabled="togglingId === b.id"
                   @click="toggleRead(b)"
                 >
                   {{ b.is_read ? "Mark not read" : "Mark read" }}

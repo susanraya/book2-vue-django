@@ -70,3 +70,21 @@ SHELF_NOT_FOUND = {
     "code": "shelf_not_found",
     "message": "Shelf not found.",
 }
+
+BOOK_FIELDS_REQUIRED = {
+    "status": 400,
+    "code": "book_fields_invalid",
+    "message": "Title and author are required.",
+}
+
+SHELF_FULL = {
+    "status": 409,
+    "code": "shelf_full",
+    "message": "This shelf is full.",
+}
+
+BOOK_NOT_FOUND = {
+    "status": 404,
+    "code": "book_not_found",
+    "message": "Book not found.",
+}

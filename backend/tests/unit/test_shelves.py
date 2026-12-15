@@ -3,10 +3,12 @@
 import secrets
 
 import pytest
+from django.conf import settings
+from django.test import override_settings
 from rest_framework.test import APIRequestFactory
 
-from app.api.api import api_shelves
-from app.models import AuthToken, User
+from app.api.api import api_shelves, api_shelves_by_id_books
+from app.models import AuthToken, Book, Shelf, User
 from app.shelves.service import create_shelf
 
 factory = APIRequestFactory()
@@ -15,6 +17,13 @@ factory = APIRequestFactory()
 def _signed_in_get(user: User):
     tok = AuthToken.objects.create(key=secrets.token_urlsafe(32), user=user)
     request = factory.get("/api/shelves")
+    request.META["HTTP_AUTHORIZATION"] = f"Bearer {tok.key}"
+    return request
+
+
+def _signed_in_post(user: User, shelf_id: int, data: dict):
+    tok = AuthToken.objects.create(key=secrets.token_urlsafe(32), user=user)
+    request = factory.post(f"/api/shelves/{shelf_id}/books", data, format="json")
     request.META["HTTP_AUTHORIZATION"] = f"Bearer {tok.key}"
     return request
 
@@ -75,3 +84,94 @@ def test_ac013_rejects_a_request_without_a_session() -> None:
 
     assert response.status_code == 401
     assert response.data["code"] == "session_invalid"
+
+
+@pytest.mark.django_db
+def test_ac038_default_setting_caps_every_shelf_at_50_books() -> None:
+    assert settings.MAX_BOOKS_PER_SHELF == 50
+
+    user = User.objects.create(email="alice@example.com", password_hash="x")
+    shelf = Shelf.objects.create(user=user, name="Classics")
+    for n in range(1, 50):
+        Book.objects.create(shelf=shelf, title=f"Book-{n:02d}", author="Author A")
+
+    ok = api_shelves_by_id_books(
+        _signed_in_post(user, shelf.id, {"title": "Book-50", "author": "Author A"}), str(shelf.id)
+    )
+    assert ok.status_code == 201
+    assert shelf.books.count() == 50
+
+    full = api_shelves_by_id_books(
+        _signed_in_post(user, shelf.id, {"title": "Book-51", "author": "Author A"}), str(shelf.id)
+    )
+    assert full.status_code == 409
+    assert full.data["code"] == "shelf_full"
+    assert shelf.books.count() == 50
+
+
+@pytest.mark.django_db
+def test_ac038_default_limit_applies_the_same_way_to_a_different_users_shelf() -> None:
+    user = User.objects.create(email="bob@example.com", password_hash="x")
+    shelf = Shelf.objects.create(user=user, name="SciFi")
+    for n in range(1, 50):
+        Book.objects.create(shelf=shelf, title=f"Book-{n:02d}", author="Author B")
+
+    ok = api_shelves_by_id_books(
+        _signed_in_post(user, shelf.id, {"title": "Book-50", "author": "Author B"}), str(shelf.id)
+    )
+    assert ok.status_code == 201
+
+    full = api_shelves_by_id_books(
+        _signed_in_post(user, shelf.id, {"title": "Book-51", "author": "Author B"}), str(shelf.id)
+    )
+    assert full.status_code == 409
+    assert full.data["code"] == "shelf_full"
+    assert shelf.books.count() == 50
+
+
+@pytest.mark.django_db
+@override_settings(MAX_BOOKS_PER_SHELF=3)
+def test_ac039_operator_configured_limit_is_enforced_for_one_user() -> None:
+    user = User.objects.create(email="carol@example.com", password_hash="x")
+    shelf = Shelf.objects.create(user=user, name="Thrillers")
+
+    for n in range(1, 4):
+        response = api_shelves_by_id_books(
+            _signed_in_post(user, shelf.id, {"title": f"Thriller-{n}", "author": "Author T"}),
+            str(shelf.id),
+        )
+        assert response.status_code == 201
+
+    assert shelf.books.count() == 3
+
+    full = api_shelves_by_id_books(
+        _signed_in_post(user, shelf.id, {"title": "Thriller-4", "author": "Author T"}),
+        str(shelf.id),
+    )
+    assert full.status_code == 409
+    assert full.data["code"] == "shelf_full"
+    assert shelf.books.count() == 3
+
+
+@pytest.mark.django_db
+@override_settings(MAX_BOOKS_PER_SHELF=3)
+def test_ac039_operator_configured_limit_applies_uniformly_to_another_users_shelf() -> None:
+    user = User.objects.create(email="dave@example.com", password_hash="x")
+    shelf = Shelf.objects.create(user=user, name="Mystery")
+
+    for n in range(1, 4):
+        response = api_shelves_by_id_books(
+            _signed_in_post(user, shelf.id, {"title": f"Mystery-{n}", "author": "Author M"}),
+            str(shelf.id),
+        )
+        assert response.status_code == 201
+
+    assert shelf.books.count() == 3
+
+    full = api_shelves_by_id_books(
+        _signed_in_post(user, shelf.id, {"title": "Mystery-4", "author": "Author M"}),
+        str(shelf.id),
+    )
+    assert full.status_code == 409
+    assert full.data["code"] == "shelf_full"
+    assert shelf.books.count() == 3
