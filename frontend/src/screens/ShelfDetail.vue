@@ -19,106 +19,53 @@ const faint = brand.neutralColor + "22";
 
 const shelf = { id: 4, user_id: 11, name: "Winter reading", created_at: "2026-11-02T18:20:00" };
 
-const books = ref([
-  {
-    id: 908,
-    shelf_id: 4,
-    title: "Piranesi",
-    author: "Susanna Clarke",
-    is_read: false,
-    created_at: "2026-12-12T09:14:00",
-  },
-  {
-    id: 907,
-    shelf_id: 4,
-    title: "A Fortunate Woman",
-    author: "Polly Morland",
-    is_read: true,
-    created_at: "2026-12-10T21:02:00",
-  },
-  {
-    id: 905,
-    shelf_id: 4,
-    title: "The Overstory",
-    author: "Richard Powers",
-    is_read: false,
-    created_at: "2026-12-09T08:40:00",
-  },
-  {
-    id: 903,
-    shelf_id: 4,
-    title: "Shuggie Bain",
-    author: "Douglas Stuart",
-    is_read: true,
-    created_at: "2026-12-06T19:55:00",
-  },
-  {
-    id: 899,
-    shelf_id: 4,
-    title: "The Dawn of Everything",
-    author: "David Graeber and David Wengrow",
-    is_read: false,
-    created_at: "2026-12-03T12:11:00",
-  },
-  {
-    id: 894,
-    shelf_id: 4,
-    title: "Small Things Like These",
-    author: "Claire Keegan",
-    is_read: true,
-    created_at: "2026-11-29T07:30:00",
-  },
-  {
-    id: 890,
-    shelf_id: 4,
-    title: "Checkout 19",
-    author: "Claire-Louise Bennett",
-    is_read: false,
-    created_at: "2026-11-25T22:18:00",
-  },
-  {
-    id: 885,
-    shelf_id: 4,
-    title: "The Left Hand of Darkness",
-    author: "Ursula K. Le Guin",
-    is_read: true,
-    created_at: "2026-11-20T16:05:00",
-  },
-]);
+// AC-024: the shelf's books, newest-added first. The server is the one place that order
+// is decided (GET returns them newest-first already), so the list is shown in the order
+// the response arrives in, never re-sorted here.
+const books = ref([]);
 
 const phase = ref("loading");
 const syncState = ref("fresh");
-const lastSynced = ref("10:42");
-let firstRefresh = true;
-let bootTimer = null;
-let syncTimer = null;
+const lastSynced = ref("");
 let toastTimer = null;
 
-onMounted(() => {
-  bootTimer = setTimeout(() => {
+async function loadBooks() {
+  try {
+    const { data, error } = await api.GET("/api/shelves/{id}/books", {
+      params: { path: { id: String(shelf.id) } },
+    });
+    if (error) {
+      syncState.value = "offline";
+      return;
+    }
+    books.value = (data ?? []).map((b) => ({
+      id: b.id,
+      title: b.title,
+      author: b.author,
+      is_read: b.is_read,
+    }));
+    syncState.value = "fresh";
+    const d = new Date();
+    lastSynced.value =
+      String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  } catch {
+    syncState.value = "offline";
+  } finally {
     phase.value = "ready";
-  }, 700);
+  }
+}
+
+onMounted(() => {
+  loadBooks();
 });
 onUnmounted(() => {
-  clearTimeout(bootTimer);
-  clearTimeout(syncTimer);
   clearTimeout(toastTimer);
 });
 
 function refresh() {
   if (syncState.value === "syncing") return;
   syncState.value = "syncing";
-  syncTimer = setTimeout(() => {
-    if (firstRefresh) {
-      firstRefresh = false;
-      syncState.value = "offline";
-    } else {
-      syncState.value = "fresh";
-      const d = new Date();
-      lastSynced.value =
-        String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-    }
-  }, 900);
+  loadBooks();
 }
 
 const toast = ref("");
@@ -157,17 +104,10 @@ const tabs = computed(() => [
   { key: "read", label: "Read " + readCount.value },
 ]);
 const visible = computed(() => {
-  const list = [...books.value].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  if (tab.value === "read") return list.filter((b) => b.is_read);
-  if (tab.value === "unread") return list.filter((b) => !b.is_read);
-  return list;
+  if (tab.value === "read") return books.value.filter((b) => b.is_read);
+  if (tab.value === "unread") return books.value.filter((b) => !b.is_read);
+  return books.value;
 });
-
-const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-function added(iso) {
-  const d = new Date(iso);
-  return "Added " + d.getDate() + " " + months[d.getMonth()] + " " + d.getFullYear();
-}
 
 const form = reactive({ title: "", author: "" });
 const formError = reactive({ title: "", author: "", shelf: "" });
@@ -200,11 +140,9 @@ async function addBook() {
     }
     const book = {
       id: data.id,
-      shelf_id: shelf.id,
       title: data.title,
       author: data.author,
       is_read: data.is_read,
-      created_at: new Date().toISOString(),
     };
     books.value.unshift(book);
     enteringId.value = book.id;
@@ -638,7 +576,6 @@ function confirmDelete(b) {
                     <IconCheck v-if="b.is_read" class="h-3 w-3" aria-hidden="true" />
                     {{ b.is_read ? "Read" : "Not read" }}
                   </Badge>
-                  <span>{{ added(b.created_at) }}</span>
                 </p>
               </div>
               <div class="flex items-center gap-2">

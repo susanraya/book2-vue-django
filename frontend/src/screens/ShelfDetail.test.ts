@@ -34,6 +34,11 @@ beforeEach(() => {
   vi.mocked(api.GET).mockReset();
   vi.mocked(api.PATCH).mockReset();
   vi.mocked(api.DELETE).mockReset();
+  vi.mocked(api.GET).mockResolvedValue({
+    data: [],
+    error: undefined,
+    response: { status: 200 } as Response,
+  } as never);
 });
 
 describe("ShelfDetail - no out-of-scope features", () => {
@@ -49,6 +54,49 @@ describe("ShelfDetail - no out-of-scope features", () => {
     expect(wrapper.text()).not.toMatch(
       /\b(price|pricing|billing|payment|checkout|card|invoice|subscription|upload|cover image|email)\b/i,
     );
+  });
+});
+
+describe("ShelfDetail - shelf books list", () => {
+  it("[AC-024] lists the shelf's books newest-first with title, author and read status", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        { id: 3, title: "Piranesi", author: "Susanna Clarke", is_read: false },
+        { id: 2, title: "The Overstory", author: "Richard Powers", is_read: true },
+        { id: 1, title: "Shuggie Bain", author: "Douglas Stuart", is_read: false },
+      ],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+
+    const wrapper = await mountShelfDetail();
+
+    expect(api.GET).toHaveBeenCalledWith("/api/shelves/{id}/books", {
+      params: { path: { id: "4" } },
+    });
+    const titles = wrapper
+      .findAll("h3")
+      .map((h) => h.text())
+      .filter((t) => ["Piranesi", "The Overstory", "Shuggie Bain"].includes(t));
+    expect(titles).toEqual(["Piranesi", "The Overstory", "Shuggie Bain"]);
+    expect(wrapper.text()).toContain("Susanna Clarke");
+    expect(wrapper.text()).toContain("Richard Powers");
+    expect(wrapper.text()).toContain("Shuggie Bain");
+    expect(wrapper.text()).toContain("Not read");
+    expect(wrapper.text()).toContain("Read");
+  });
+
+  it("[AC-025] shows an empty-state invite to add a book when the shelf has no books", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+
+    const wrapper = await mountShelfDetail();
+
+    expect(wrapper.text()).toContain("This shelf is still bare");
+    expect(wrapper.text()).toContain("Add the first book");
   });
 });
 
