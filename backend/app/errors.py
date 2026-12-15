@@ -62,7 +62,7 @@ SHELF_NAME_TOO_LONG = {
 SHELF_NAME_TAKEN = {
     "status": 409,
     "code": "shelf_name_taken",
-    "message": "Name is taken.",
+    "message": "name is taken",
 }
 
 SHELF_NOT_FOUND = {

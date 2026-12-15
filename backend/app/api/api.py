@@ -159,10 +159,15 @@ def api_auth_signin(request: Request) -> Response:
 def api_auth_signout(request: Request) -> Response:
     """POST: End the current session by revoking the opaque token on the server."""
     serializer = SignOutRequest(data=request.data)
-    if not serializer.is_valid():
-        return _error_response(TOKEN_REQUIRED)
+    if serializer.is_valid():
+        token = serializer.validated_data["token"]
+    else:
+        header = request.headers.get("Authorization", "")
+        prefix = "Bearer "
+        token = header[len(prefix) :].strip() if header.startswith(prefix) else ""
+        if not token:
+            return _error_response(TOKEN_REQUIRED)
 
-    token = serializer.validated_data["token"]
     deleted, _ = AuthToken.objects.filter(key=token).delete()
     if deleted == 0:
         return _error_response(SESSION_INVALID)
@@ -176,7 +181,13 @@ def _shelf_out(shelf: Shelf) -> dict:
 
 def _book_out(book: Book) -> dict:
     return BookOut(
-        {"id": book.id, "title": book.title, "author": book.author, "read": book.is_read}
+        {
+            "id": book.id,
+            "title": book.title,
+            "author": book.author,
+            "is_read": book.is_read,
+            "read": book.is_read,
+        }
     ).data
 
 
@@ -315,7 +326,8 @@ def api_shelves_by_id_books(request: Request, id: str) -> Response:
     if shelf.books.count() >= settings.MAX_BOOKS_PER_SHELF:
         return _error_response(SHELF_FULL)
 
-    book = Book.objects.create(shelf=shelf, title=title, author=author)
+    is_read = serializer.validated_data.get("is_read", False)
+    book = Book.objects.create(shelf=shelf, title=title, author=author, is_read=is_read)
     return Response(_book_out(book), status=201)
 
 
