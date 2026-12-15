@@ -1,8 +1,14 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { api } from "@/api/client";
 
 import ShelfDetail from "./ShelfDetail.vue";
+
+vi.mock("@/api/client", () => ({
+  api: { POST: vi.fn(), GET: vi.fn(), PATCH: vi.fn(), DELETE: vi.fn() },
+}));
 
 async function mountShelfDetail() {
   const router = createRouter({
@@ -19,6 +25,17 @@ async function mountShelfDetail() {
   return wrapper;
 }
 
+function findAddForm(wrapper: Awaited<ReturnType<typeof mountShelfDetail>>) {
+  return wrapper.findAll("form").find((f) => f.text().includes("Add a book"))!;
+}
+
+beforeEach(() => {
+  vi.mocked(api.POST).mockReset();
+  vi.mocked(api.GET).mockReset();
+  vi.mocked(api.PATCH).mockReset();
+  vi.mocked(api.DELETE).mockReset();
+});
+
 describe("ShelfDetail - no out-of-scope features", () => {
   it("[AC-042] has no file/cover-image upload input on the shelf books screen", async () => {
     const wrapper = await mountShelfDetail();
@@ -32,5 +49,82 @@ describe("ShelfDetail - no out-of-scope features", () => {
     expect(wrapper.text()).not.toMatch(
       /\b(price|pricing|billing|payment|checkout|card|invoice|subscription|upload|cover image|email)\b/i,
     );
+  });
+});
+
+describe("ShelfDetail - add a book", () => {
+  it("[AC-021] adds a book with a title and author and it defaults to not read", async () => {
+    const wrapper = await mountShelfDetail();
+    const title = "Piranesi " + crypto.randomUUID().slice(0, 8);
+    const author = "Susanna Clarke " + crypto.randomUUID().slice(0, 8);
+    vi.mocked(api.POST).mockResolvedValue({
+      data: { id: 4242, title, author, is_read: false },
+      error: undefined,
+      response: { status: 201 } as Response,
+    } as never);
+
+    const form = findAddForm(wrapper);
+    await form.find("#book-title").setValue(title);
+    await form.find("#book-author").setValue(author);
+    await form.trigger("submit");
+    await flushPromises();
+
+    expect(api.POST).toHaveBeenCalledWith("/api/shelves/{id}/books", {
+      params: { path: { id: "4" } },
+      body: { title, author },
+    });
+    expect(wrapper.text()).toContain(title);
+    expect(wrapper.text()).toContain(author);
+    expect(wrapper.text()).toContain("Not read");
+  });
+
+  it("[AC-022] does not add the book and tells me both title and author are required when the title is missing", async () => {
+    const wrapper = await mountShelfDetail();
+    const author = "Some Author " + crypto.randomUUID().slice(0, 8);
+
+    const form = findAddForm(wrapper);
+    await form.find("#book-title").setValue("");
+    await form.find("#book-author").setValue(author);
+    await form.trigger("submit");
+    await flushPromises();
+
+    expect(api.POST).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("Give the book a title.");
+    expect(wrapper.text()).not.toContain(author);
+  });
+
+  it("[AC-022] does not add the book and tells me both title and author are required when the author is missing", async () => {
+    const wrapper = await mountShelfDetail();
+    const title = "Some Title " + crypto.randomUUID().slice(0, 8);
+
+    const form = findAddForm(wrapper);
+    await form.find("#book-title").setValue(title);
+    await form.find("#book-author").setValue("");
+    await form.trigger("submit");
+    await flushPromises();
+
+    expect(api.POST).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("Name the author.");
+    expect(wrapper.text()).not.toContain(title);
+  });
+
+  it("[AC-023] does not add the book and tells me the shelf is full when the server reports it is full", async () => {
+    const wrapper = await mountShelfDetail();
+    const title = "One Too Many " + crypto.randomUUID().slice(0, 8);
+    const author = "Some Author " + crypto.randomUUID().slice(0, 8);
+    vi.mocked(api.POST).mockResolvedValue({
+      data: undefined,
+      error: { code: "shelf_full", message: "This shelf is full." },
+      response: { status: 409 } as Response,
+    } as never);
+
+    const form = findAddForm(wrapper);
+    await form.find("#book-title").setValue(title);
+    await form.find("#book-author").setValue(author);
+    await form.trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("This shelf is full.");
+    expect(wrapper.text()).not.toContain(title);
   });
 });

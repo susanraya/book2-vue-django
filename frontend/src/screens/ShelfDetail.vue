@@ -4,6 +4,7 @@ import { Button, Input, Label, Badge, Tabs, Empty } from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
 
 const { IconPlus, IconCheck, IconClock, IconTrash, IconEdit, IconArrowLeft, IconAlertCircle } =
   Icons;
@@ -84,7 +85,6 @@ const books = ref([
     created_at: "2026-11-20T16:05:00",
   },
 ]);
-let nextId = 920;
 
 const phase = ref("loading");
 const syncState = ref("fresh");
@@ -173,39 +173,55 @@ const form = reactive({ title: "", author: "" });
 const formError = reactive({ title: "", author: "", shelf: "" });
 const titleEl = ref(null);
 const enteringId = ref(null);
+const adding = ref(false);
 
 function focusTitle() {
   if (titleEl.value && titleEl.value.focus) titleEl.value.focus();
 }
 
-function addBook() {
+// AC-021/AC-022/AC-023: title and author are checked locally first so a missing field
+// never reaches the server; whether the shelf is already at MAX_BOOKS_PER_SHELF is decided
+// by the server, the one place that count is authoritative, so its message is shown as is.
+async function addBook() {
   formError.title = form.title.trim() ? "" : "Give the book a title.";
   formError.author = form.author.trim() ? "" : "Name the author.";
-  formError.shelf = isFull.value
-    ? "This shelf is full. Every shelf holds " +
-      MAX_BOOKS_PER_SHELF +
-      " books. Delete one to make room."
-    : "";
-  if (formError.title || formError.author || formError.shelf) return;
-  const book = {
-    id: nextId++,
-    shelf_id: shelf.id,
-    title: form.title.trim(),
-    author: form.author.trim(),
-    is_read: false,
-    created_at: new Date().toISOString(),
-  };
-  books.value.unshift(book);
-  enteringId.value = book.id;
-  form.title = "";
-  form.author = "";
-  if (tab.value === "read") tab.value = "all";
-  say("Added " + book.title + " to " + shelf.name);
-  nextTick(() =>
-    requestAnimationFrame(() => {
-      enteringId.value = null;
-    }),
-  );
+  formError.shelf = "";
+  if (formError.title || formError.author) return;
+  if (adding.value) return;
+  adding.value = true;
+  try {
+    const { data, error } = await api.POST("/api/shelves/{id}/books", {
+      params: { path: { id: String(shelf.id) } },
+      body: { title: form.title.trim(), author: form.author.trim() },
+    });
+    if (error) {
+      formError.shelf = error.message || "Something went wrong adding the book. Please try again.";
+      return;
+    }
+    const book = {
+      id: data.id,
+      shelf_id: shelf.id,
+      title: data.title,
+      author: data.author,
+      is_read: data.is_read,
+      created_at: new Date().toISOString(),
+    };
+    books.value.unshift(book);
+    enteringId.value = book.id;
+    form.title = "";
+    form.author = "";
+    if (tab.value === "read") tab.value = "all";
+    say("Added " + book.title + " to " + shelf.name);
+    nextTick(() =>
+      requestAnimationFrame(() => {
+        enteringId.value = null;
+      }),
+    );
+  } catch {
+    formError.shelf = "Something went wrong adding the book. Please try again.";
+  } finally {
+    adding.value = false;
+  }
 }
 
 function toggleRead(b) {
@@ -403,12 +419,12 @@ function confirmDelete(b) {
         <div class="mt-5 flex flex-wrap items-center gap-4">
           <Button
             type="submit"
-            :disabled="isFull"
+            :disabled="adding"
             class="inline-flex h-11 items-center gap-2 rounded-full px-5 text-[14px] font-medium transition-opacity duration-100 ease-[cubic-bezier(0.4,0,0.2,1)] hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
             :style="{ backgroundColor: brand.primaryColor, color: brand.backgroundColor }"
           >
             <IconPlus class="h-4 w-4" aria-hidden="true" />
-            Add to shelf
+            {{ adding ? "Adding..." : "Add to shelf" }}
           </Button>
           <span class="text-[12px]" :style="{ color: muted, fontVariantNumeric: 'tabular-nums' }">
             {{ isFull ? "Shelf is full" : freeSlots + " slots left on this shelf" }}
