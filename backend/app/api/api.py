@@ -8,7 +8,9 @@ API spec; the behaviour does not exist yet.
 
 import secrets
 
+from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
+from django.db import IntegrityError
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import api_view
@@ -24,9 +26,14 @@ from app.errors import (
     SESSION_INVALID,
     TOKEN_REQUIRED,
 )
-from app.models import AuthToken, User
+from app.models import AuthToken, Book, Shelf, User
 from app.serializers import (
+    BookOut,
+    BookPatchRequest,
+    BookRequest,
     ErrorOut,
+    ShelfOut,
+    ShelfRequest,
     SignInRequest,
     SignInResponse,
     SignOutRequest,
@@ -34,7 +41,40 @@ from app.serializers import (
     SignupRequest,
     SignupResponse,
 )
-from app.stubs import not_implemented
+
+# These endpoints have no formally published error schema of their own yet (the
+# shelves/books story has not been through the API-spec step); the codes and
+# messages below follow the same ErrorOut shape every other endpoint uses.
+SHELF_NAME_INVALID = {
+    "status": 400,
+    "code": "shelf_name_invalid",
+    "message": "Shelf name must be between 1 and 100 characters.",
+}
+SHELF_NAME_TAKEN = {
+    "status": 409,
+    "code": "shelf_name_taken",
+    "message": "A shelf with this name already exists.",
+}
+SHELF_NOT_FOUND = {
+    "status": 404,
+    "code": "shelf_not_found",
+    "message": "Shelf not found.",
+}
+BOOK_FIELDS_REQUIRED = {
+    "status": 400,
+    "code": "book_fields_invalid",
+    "message": "Title and author are required.",
+}
+SHELF_FULL = {
+    "status": 409,
+    "code": "shelf_full",
+    "message": "This shelf is full.",
+}
+BOOK_NOT_FOUND = {
+    "status": 404,
+    "code": "book_not_found",
+    "message": "Book not found.",
+}
 
 
 def _error_response(error: dict) -> Response:
@@ -141,6 +181,38 @@ def api_auth_signout(request: Request) -> Response:
     return Response(SignOutResponse({"signed_out": True}).data, status=200)
 
 
+def _shelf_out(shelf: Shelf) -> dict:
+    return ShelfOut({"id": shelf.id, "name": shelf.name, "book_count": shelf.books.count()}).data
+
+
+def _book_out(book: Book) -> dict:
+    return BookOut(
+        {"id": book.id, "title": book.title, "author": book.author, "read": book.is_read}
+    ).data
+
+
+def _get_owned_shelf(user: User, id: str) -> Shelf | None:
+    try:
+        shelf_id = int(id)
+    except (TypeError, ValueError):
+        return None
+    try:
+        return Shelf.objects.get(pk=shelf_id, user=user)
+    except Shelf.DoesNotExist:
+        return None
+
+
+def _get_owned_book(user: User, id: str) -> Book | None:
+    try:
+        book_id = int(id)
+    except (TypeError, ValueError):
+        return None
+    try:
+        return Book.objects.select_related("shelf").get(pk=book_id, shelf__user=user)
+    except Book.DoesNotExist:
+        return None
+
+
 @extend_schema(methods=["GET"], operation_id="get_api_shelves", responses=OpenApiTypes.OBJECT)
 @extend_schema(
     methods=["POST"],
@@ -151,9 +223,28 @@ def api_auth_signout(request: Request) -> Response:
 @api_view(["GET", "POST"])
 def api_shelves(request: Request) -> Response:
     """GET: List the signed-in user's shelves; empty list for a new user. POST: Create a shelf with a 1-100 character name unique to the user; duplicate returns 'name is taken'."""
-    if _authenticated_user(request) is None:
+    user = _authenticated_user(request)
+    if user is None:
         return _error_response(SESSION_INVALID)
-    return Response(not_implemented(request, "/api/shelves"))
+
+    if request.method == "GET":
+        shelves = Shelf.objects.filter(user=user).order_by("id")
+        return Response([_shelf_out(shelf) for shelf in shelves], status=200)
+
+    serializer = ShelfRequest(data=request.data)
+    if not serializer.is_valid():
+        return _error_response(SHELF_NAME_INVALID)
+    name = serializer.validated_data["name"]
+    if not (1 <= len(name) <= 100):
+        return _error_response(SHELF_NAME_INVALID)
+    if Shelf.objects.filter(user=user, name=name).exists():
+        return _error_response(SHELF_NAME_TAKEN)
+
+    try:
+        shelf = Shelf.objects.create(user=user, name=name)
+    except IntegrityError:
+        return _error_response(SHELF_NAME_TAKEN)
+    return Response(_shelf_out(shelf), status=201)
 
 
 @extend_schema(
@@ -168,9 +259,30 @@ def api_shelves(request: Request) -> Response:
 @api_view(["PATCH", "DELETE"])
 def api_shelves_by_id(request: Request, id: str) -> Response:
     """PATCH: Rename a shelf, re-checking length and per-user uniqueness. Not-owned shelf returns 404. DELETE: Permanently delete a shelf and all its books (confirmation handled in the UI). Not-owned shelf returns 404."""
-    if _authenticated_user(request) is None:
+    user = _authenticated_user(request)
+    if user is None:
         return _error_response(SESSION_INVALID)
-    return Response(not_implemented(request, "/api/shelves/{id}"))
+
+    shelf = _get_owned_shelf(user, id)
+    if shelf is None:
+        return _error_response(SHELF_NOT_FOUND)
+
+    if request.method == "DELETE":
+        shelf.delete()
+        return Response(status=204)
+
+    serializer = ShelfRequest(data=request.data)
+    if not serializer.is_valid():
+        return _error_response(SHELF_NAME_INVALID)
+    name = serializer.validated_data["name"]
+    if not (1 <= len(name) <= 100):
+        return _error_response(SHELF_NAME_INVALID)
+    if Shelf.objects.filter(user=user, name=name).exclude(pk=shelf.pk).exists():
+        return _error_response(SHELF_NAME_TAKEN)
+
+    shelf.name = name
+    shelf.save(update_fields=["name"])
+    return Response(_shelf_out(shelf), status=200)
 
 
 @extend_schema(
@@ -185,9 +297,31 @@ def api_shelves_by_id(request: Request, id: str) -> Response:
 @api_view(["GET", "POST"])
 def api_shelves_by_id_books(request: Request, id: str) -> Response:
     """GET: List a shelf's books newest-first with title, author and read status. Not-owned shelf returns 404. POST: Add a book with required title and author, defaulting is_read false. Returns 'shelf is full' when at MAX_BOOKS_PER_SHELF."""
-    if _authenticated_user(request) is None:
+    user = _authenticated_user(request)
+    if user is None:
         return _error_response(SESSION_INVALID)
-    return Response(not_implemented(request, "/api/shelves/{id}/books"))
+
+    shelf = _get_owned_shelf(user, id)
+    if shelf is None:
+        return _error_response(SHELF_NOT_FOUND)
+
+    if request.method == "GET":
+        books = shelf.books.order_by("-created_at", "-id")
+        return Response([_book_out(book) for book in books], status=200)
+
+    serializer = BookRequest(data=request.data)
+    if not serializer.is_valid():
+        return _error_response(BOOK_FIELDS_REQUIRED)
+    title = serializer.validated_data["title"]
+    author = serializer.validated_data["author"]
+    if not title or not author:
+        return _error_response(BOOK_FIELDS_REQUIRED)
+
+    if shelf.books.count() >= settings.MAX_BOOKS_PER_SHELF:
+        return _error_response(SHELF_FULL)
+
+    book = Book.objects.create(shelf=shelf, title=title, author=author)
+    return Response(_book_out(book), status=201)
 
 
 @extend_schema(
@@ -202,6 +336,38 @@ def api_shelves_by_id_books(request: Request, id: str) -> Response:
 @api_view(["PATCH", "DELETE"])
 def api_books_by_id(request: Request, id: str) -> Response:
     """PATCH: Edit title/author (both required when present) and/or toggle is_read. Not-owned book returns 404. DELETE: Permanently delete a book (confirmation handled in the UI). Not-owned book returns 404."""
-    if _authenticated_user(request) is None:
+    user = _authenticated_user(request)
+    if user is None:
         return _error_response(SESSION_INVALID)
-    return Response(not_implemented(request, "/api/books/{id}"))
+
+    book = _get_owned_book(user, id)
+    if book is None:
+        return _error_response(BOOK_NOT_FOUND)
+
+    if request.method == "DELETE":
+        book.delete()
+        return Response(status=204)
+
+    serializer = BookPatchRequest(data=request.data)
+    if not serializer.is_valid():
+        return _error_response(BOOK_FIELDS_REQUIRED)
+    data = serializer.validated_data
+    has_title = "title" in data
+    has_author = "author" in data
+    if has_title != has_author:
+        return _error_response(BOOK_FIELDS_REQUIRED)
+    if has_title and (not data["title"] or not data["author"]):
+        return _error_response(BOOK_FIELDS_REQUIRED)
+
+    update_fields = []
+    if has_title:
+        book.title = data["title"]
+        book.author = data["author"]
+        update_fields += ["title", "author"]
+    if "read" in data:
+        book.is_read = data["read"]
+        update_fields.append("is_read")
+    if update_fields:
+        book.save(update_fields=update_fields)
+
+    return Response(_book_out(book), status=200)

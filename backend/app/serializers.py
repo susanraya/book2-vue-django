@@ -46,3 +46,41 @@ class SignOutResponse(serializers.Serializer):
     """POST /api/auth/signout 200 response: confirms the session has ended."""
 
     signed_out = serializers.BooleanField()
+
+
+class ShelfRequest(serializers.Serializer):
+    """POST/PATCH /api/shelves request body: the shelf's name."""
+
+    name = serializers.CharField(max_length=100)
+
+
+class ShelfOut(serializers.Serializer):
+    """A shelf as returned by the shelves endpoints."""
+
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    book_count = serializers.IntegerField()
+
+
+class BookRequest(serializers.Serializer):
+    """POST /api/shelves/{id}/books request body."""
+
+    title = serializers.CharField()
+    author = serializers.CharField()
+
+
+class BookOut(serializers.Serializer):
+    """A book as returned by the books endpoints."""
+
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    author = serializers.CharField()
+    read = serializers.BooleanField()
+
+
+class BookPatchRequest(serializers.Serializer):
+    """PATCH /api/books/{id} request body: all fields optional."""
+
+    title = serializers.CharField(required=False)
+    author = serializers.CharField(required=False)
+    read = serializers.BooleanField(required=False)

@@ -59,6 +59,10 @@ DATABASES = {
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 USE_TZ = True
 
+# One app-wide cap applied uniformly to every user and every shelf (AC-038, AC-039):
+# changing the environment variable changes the limit everywhere, never per-user.
+MAX_BOOKS_PER_SHELF = int(os.getenv("MAX_BOOKS_PER_SHELF", "50"))
+
 # The SPA runs on a different origin than the API, so the browser refuses its calls
 # unless that origin is allowed here. In development that is the Vite dev server; when
 # deployed, the platform injects the frontend's real URL as ALLOWED_ORIGINS (comma
