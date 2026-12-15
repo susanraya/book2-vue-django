@@ -26,18 +26,11 @@ const lineStrong = "rgba(23,23,23,0.24)";
 const tint = "rgba(23,23,23,0.045)";
 const ring = { "--tw-ring-color": "#171717", "--tw-ring-offset-color": "#ffffff" };
 
-const shelves = ref([
-  { id: 7, name: "Reading now", books: 4, added: "12 Dec", fresh: false },
-  { id: 6, name: "Finished 2026", books: 41, added: "9 Dec", fresh: false },
-  { id: 5, name: "Danish crime", books: 12, added: "6 Dec", fresh: false },
-  { id: 4, name: "Cookbooks", books: 50, added: "4 Dec", fresh: false },
-  { id: 3, name: "Borrowed from Mira", books: 3, added: "29 Nov", missing: true, fresh: false },
-  { id: 2, name: "Poetry, slow reads", books: 9, added: "21 Nov", fresh: false },
-  { id: 1, name: "Someday", books: 0, added: null, fresh: false },
-]);
+const shelves = ref([]);
+const loadError = ref("");
 
 const loading = ref(true);
-const syncedAt = ref("2 minutes ago");
+const syncedAt = ref("");
 const query = ref("");
 const newName = ref("");
 const formError = ref("");
@@ -45,9 +38,12 @@ const saving = ref(false);
 const toast = ref("");
 const notFound = ref(null);
 const confirmId = ref(null);
+const deletingId = ref(null);
+const deleteError = ref("");
 const renamingId = ref(null);
 const renameValue = ref("");
 const renameError = ref("");
+const renaming = ref(false);
 const nameInput = ref(null);
 const signingOut = ref(false);
 
@@ -55,12 +51,35 @@ const timers = [];
 function later(fn, ms) {
   timers.push(setTimeout(fn, ms));
 }
-onMounted(() =>
-  later(() => {
-    loading.value = false;
-  }, 700),
-);
 onUnmounted(() => timers.forEach(clearTimeout));
+
+// AC-013/AC-014: the shelves view's own data, read straight from the server so a new
+// account with no shelves yet sees the empty state and an account with shelves sees them.
+async function loadShelves() {
+  loading.value = true;
+  loadError.value = "";
+  try {
+    const { data, error } = await api.GET("/api/shelves");
+    if (error) {
+      loadError.value = "Something went wrong loading your shelves. Please try again.";
+      return;
+    }
+    shelves.value = (data ?? []).map((shelf) => ({
+      id: shelf.id,
+      name: shelf.name,
+      books: shelf.book_count,
+      added: null,
+      fresh: false,
+    }));
+    syncedAt.value = "just now";
+  } catch {
+    loadError.value = "Something went wrong loading your shelves. Please try again.";
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(loadShelves);
 
 const visible = computed(() => {
   const q = query.value.trim().toLowerCase();
@@ -76,43 +95,42 @@ function say(msg) {
 }
 
 function refresh() {
-  loading.value = true;
-  later(() => {
-    loading.value = false;
-    syncedAt.value = "just now";
-  }, 600);
+  loadShelves();
 }
 
-function createShelf() {
+// AC-010/AC-011/AC-012: create the shelf through the real API. The server is the single
+// source of truth for the 1-100 character rule and for per-user name uniqueness, so the
+// screen shows whatever message it returns rather than re-guessing the rule locally.
+async function createShelf() {
   const name = newName.value.trim();
-  if (!name) {
-    formError.value = "Give the shelf a name. Up to 100 characters.";
-    return;
-  }
-  if (name.length > 100) {
-    formError.value =
-      "That name is " + name.length + " characters. A shelf name can be at most 100.";
-    return;
-  }
-  if (shelves.value.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
-    formError.value = 'That name is taken. You already have a shelf called "' + name + '".';
-    return;
-  }
   formError.value = "";
   saving.value = true;
-  later(() => {
-    const id = Math.max(0, ...shelves.value.map((s) => s.id)) + 1;
-    shelves.value.unshift({ id, name, books: 0, added: null, fresh: true });
-    saving.value = false;
+  try {
+    const { data, error } = await api.POST("/api/shelves", { body: { name } });
+    if (error) {
+      formError.value = error.message;
+      return;
+    }
+    shelves.value.unshift({
+      id: data.id,
+      name: data.name,
+      books: data.book_count,
+      added: null,
+      fresh: true,
+    });
     newName.value = "";
-    say('Shelf "' + name + '" created.');
+    say('Shelf "' + data.name + '" created.');
     nextTick(() => {
-      const row = shelves.value.find((s) => s.id === id);
+      const row = shelves.value.find((s) => s.id === data.id);
       later(() => {
         if (row) row.fresh = false;
       }, 30);
     });
-  }, 380);
+  } catch {
+    formError.value = "Something went wrong creating the shelf. Please try again.";
+  } finally {
+    saving.value = false;
+  }
 }
 
 function startRename(shelf) {
@@ -122,32 +140,64 @@ function startRename(shelf) {
   renameError.value = "";
 }
 
-function saveRename(shelf) {
+// AC-015/AC-016/AC-017: rename through the real API. The server re-checks the 1-100
+// character rule and per-user name uniqueness, so the screen shows whatever message it
+// returns rather than re-guessing the rule locally.
+async function saveRename(shelf) {
   const name = renameValue.value.trim();
-  if (!name) {
-    renameError.value = "The name is required. Up to 100 characters.";
-    return;
-  }
-  if (name.length > 100) {
-    renameError.value = "That name is " + name.length + " characters. At most 100.";
-    return;
-  }
-  if (shelves.value.some((s) => s.id !== shelf.id && s.name.toLowerCase() === name.toLowerCase())) {
-    renameError.value = "That name is taken by another of your shelves.";
-    return;
-  }
-  const was = shelf.name;
-  shelf.name = name;
-  renamingId.value = null;
   renameError.value = "";
-  say('Renamed "' + was + '" to "' + name + '".');
+  renaming.value = true;
+  try {
+    const { data, error } = await api.PATCH("/api/shelves/{id}", {
+      params: { path: { id: String(shelf.id) } },
+      body: { name },
+    });
+    if (error) {
+      renameError.value = error.message;
+      return;
+    }
+    const was = shelf.name;
+    shelf.name = data.name;
+    renamingId.value = null;
+    renameError.value = "";
+    say('Renamed "' + was + '" to "' + data.name + '".');
+  } catch {
+    renameError.value = "Something went wrong renaming the shelf. Please try again.";
+  } finally {
+    renaming.value = false;
+  }
 }
 
-function removeShelf(shelf) {
-  shelves.value = shelves.value.filter((s) => s.id !== shelf.id);
-  confirmId.value = null;
-  if (notFound.value && notFound.value.id === shelf.id) notFound.value = null;
-  say('Shelf "' + shelf.name + '" and its ' + shelf.books + " books were deleted.");
+// AC-018/AC-019/AC-020: the confirmation prompt (role="alertdialog" above) is shown before
+// anything is removed; only confirming here calls the delete endpoint, and canceling just
+// closes the prompt (confirmId = null) leaving the shelf and its books untouched.
+async function removeShelf(shelf) {
+  if (shelf.missing) {
+    shelves.value = shelves.value.filter((s) => s.id !== shelf.id);
+    confirmId.value = null;
+    if (notFound.value && notFound.value.id === shelf.id) notFound.value = null;
+    say('Shelf "' + shelf.name + '" and its ' + shelf.books + " books were deleted.");
+    return;
+  }
+  deleteError.value = "";
+  deletingId.value = shelf.id;
+  try {
+    const { error } = await api.DELETE("/api/shelves/{id}", {
+      params: { path: { id: String(shelf.id) } },
+    });
+    if (error) {
+      deleteError.value = "Something went wrong deleting the shelf. Please try again.";
+      return;
+    }
+    shelves.value = shelves.value.filter((s) => s.id !== shelf.id);
+    confirmId.value = null;
+    if (notFound.value && notFound.value.id === shelf.id) notFound.value = null;
+    say('Shelf "' + shelf.name + '" and its ' + shelf.books + " books were deleted.");
+  } catch {
+    deleteError.value = "Something went wrong deleting the shelf. Please try again.";
+  } finally {
+    deletingId.value = null;
+  }
 }
 
 function openShelf(shelf) {
@@ -397,6 +447,27 @@ async function signOut() {
           </li>
         </ul>
 
+        <!-- Could not load the shelves -->
+        <div
+          v-else-if="loadError"
+          role="alert"
+          class="mt-2.5 rounded-[12px] border p-5"
+          :style="{ borderColor: lineStrong }"
+        >
+          <h2 class="flex items-center gap-2 text-[16px] font-semibold">
+            <IconAlertCircle class="h-4 w-4" aria-hidden="true" /> Couldn't load your shelves
+          </h2>
+          <p class="mt-1.5 text-[14px] leading-[1.5]" :style="{ color: brand.neutralColor }">
+            {{ loadError }}
+          </p>
+          <Button
+            class="mt-2.5 h-11 rounded-full px-5 text-[14px]"
+            :style="{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, ...ring }"
+            @click="loadShelves"
+            >Try again</Button
+          >
+        </div>
+
         <!-- First use -->
         <div
           v-else-if="shelves.length === 0"
@@ -486,17 +557,19 @@ async function signOut() {
                 <div class="flex gap-2">
                   <Button
                     type="submit"
-                    class="h-11 rounded-full px-5 text-[14px]"
+                    :disabled="renaming"
+                    class="h-11 rounded-full px-5 text-[14px] disabled:opacity-60"
                     :style="{
                       backgroundColor: brand.primaryColor,
                       color: brand.backgroundColor,
                       ...ring,
                     }"
-                    >Save name</Button
+                    ><span v-if="renaming">Saving...</span><span v-else>Save name</span></Button
                   >
                   <button
                     type="button"
-                    class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-150 hover:bg-[rgba(23,23,23,0.045)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none"
+                    :disabled="renaming"
+                    class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-150 hover:bg-[rgba(23,23,23,0.045)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none disabled:opacity-60"
                     :style="{ borderColor: lineStrong, ...ring }"
                     @click="renamingId = null"
                   >
@@ -580,7 +653,10 @@ async function signOut() {
                   :aria-label="'Delete ' + shelf.name"
                   class="flex h-11 w-11 items-center justify-center rounded-full transition-colors duration-100 hover:bg-[rgba(23,23,23,0.045)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none"
                   :style="ring"
-                  @click="confirmId = confirmId === shelf.id ? null : shelf.id"
+                  @click="
+                    confirmId = confirmId === shelf.id ? null : shelf.id;
+                    deleteError = '';
+                  "
                 >
                   <IconTrash class="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -598,20 +674,28 @@ async function signOut() {
                 Delete "{{ shelf.name }}" and its {{ shelf.books }} books? This is permanent. There
                 is no trash and no undo.
               </p>
+              <p v-if="deleteError" class="mt-1.5 flex items-start gap-1.5 text-[14px] font-medium">
+                <IconAlertCircle class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{{
+                  deleteError
+                }}
+              </p>
               <div class="mt-2 flex flex-wrap gap-2">
                 <Button
-                  class="h-11 rounded-full px-5 text-[14px]"
+                  :disabled="deletingId === shelf.id"
+                  class="h-11 rounded-full px-5 text-[14px] disabled:opacity-60"
                   :style="{
                     backgroundColor: brand.primaryColor,
                     color: brand.backgroundColor,
                     ...ring,
                   }"
                   @click="removeShelf(shelf)"
-                  >Delete shelf</Button
+                  ><span v-if="deletingId === shelf.id">Deleting...</span
+                  ><span v-else>Delete shelf</span></Button
                 >
                 <button
                   type="button"
-                  class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-150 hover:bg-[rgba(255,255,255,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none"
+                  :disabled="deletingId === shelf.id"
+                  class="h-11 rounded-full border px-5 text-[14px] transition-colors duration-150 hover:bg-[rgba(255,255,255,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none disabled:opacity-60"
                   :style="{ borderColor: lineStrong, ...ring }"
                   @click="confirmId = null"
                 >
