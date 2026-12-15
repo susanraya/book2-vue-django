@@ -86,6 +86,25 @@ def test_ac027_rejects_marking_a_not_owned_book_as_not_read_with_404() -> None:
 
 
 @pytest.mark.django_db
+def test_ac035_toggling_a_not_owned_books_read_status_is_refused_and_unchanged() -> None:
+    owner = User.objects.create(email="bob@example.com", password_hash="x")
+    other = User.objects.create(email="alice@example.com", password_hash="x")
+    shelf = Shelf.objects.create(user=owner, name="Sci-Fi Reads")
+    book = Book.objects.create(
+        shelf=shelf, title="Foundation", author="Isaac Asimov", is_read=False
+    )
+
+    request = _signed_in_patch(other, book.id, {"is_read": True})
+    response = api_books_by_id(request, str(book.id))
+
+    assert response.status_code == 404
+    assert set(response.data.keys()) == {"code", "message"}
+    assert "Foundation" not in str(response.data)
+    book.refresh_from_db()
+    assert book.is_read is False
+
+
+@pytest.mark.django_db
 def test_toggling_read_leaves_title_and_author_unchanged() -> None:
     user = User.objects.create(email="alice@example.com", password_hash="x")
     shelf = Shelf.objects.create(user=user, name="Fiction")

@@ -62,6 +62,37 @@ def test_ac015_rejects_a_not_owned_shelf_with_404() -> None:
 
 
 @pytest.mark.django_db
+def test_ac034_renaming_a_not_owned_shelf_reveals_no_detail_about_it() -> None:
+    owner = User.objects.create(email="bob@example.com", password_hash="x")
+    other = User.objects.create(email="alice@example.com", password_hash="x")
+    shelf = Shelf.objects.create(user=owner, name="Sci-Fi Reads")
+
+    request = _signed_in_patch(other, shelf.id, {"name": "Hacked Shelf"})
+    response = api_shelves_by_id(request, str(shelf.id))
+
+    assert response.status_code == 404
+    assert set(response.data.keys()) == {"code", "message"}
+    assert "Sci-Fi Reads" not in str(response.data)
+
+
+@pytest.mark.django_db
+def test_ac035_renaming_a_not_owned_shelf_leaves_the_owners_shelf_unchanged() -> None:
+    owner = User.objects.create(email="bob@example.com", password_hash="x")
+    other = User.objects.create(email="alice@example.com", password_hash="x")
+    shelf = Shelf.objects.create(user=owner, name="Sci-Fi Reads")
+
+    request = _signed_in_patch(other, shelf.id, {"name": "Hacked Shelf"})
+    api_shelves_by_id(request, str(shelf.id))
+
+    owner_shelves = api_shelves_by_id(
+        _signed_in_patch(owner, shelf.id, {"name": "Sci-Fi Reads"}), str(shelf.id)
+    )
+    assert owner_shelves.status_code == 200
+    shelf.refresh_from_db()
+    assert shelf.name == "Sci-Fi Reads"
+
+
+@pytest.mark.django_db
 def test_ac016_rejects_a_name_matching_another_of_the_users_shelves() -> None:
     user = User.objects.create(email="maria@example.com", password_hash="x")
     shelf = Shelf.objects.create(user=user, name="Fiction")

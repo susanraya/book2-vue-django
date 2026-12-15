@@ -22,10 +22,12 @@ const BUTTON_VARIANTS: Record<string, string> = {
   danger: "bg-red-600 text-white hover:bg-red-700",
 };
 
+// AC-036/AC-037 (US-015): every size keeps at least a 44px tap target, so a button stays
+// reachable with a finger on a current mobile browser as well as with a pointer on desktop.
 const BUTTON_SIZES: Record<string, string> = {
-  sm: "h-8 px-3 text-sm",
-  md: "h-9 px-4 text-sm",
-  lg: "h-11 px-6 text-base",
+  sm: "h-9 min-h-[44px] px-3 text-sm",
+  md: "h-9 min-h-[44px] px-4 text-sm",
+  lg: "h-11 min-h-[44px] px-6 text-base",
 };
 
 export const Button = defineComponent({
@@ -85,8 +87,10 @@ export const CardFooter = styled(
   "flex items-center gap-2 border-t border-slate-100 p-5",
 );
 
+// AC-036/AC-037 (US-015): a field keeps a 44px minimum height so it stays easy to tap on
+// a current mobile browser, while staying just as usable with a mouse on desktop.
 const FIELD =
-  "w-full rounded-[var(--brand-radius)] border border-slate-300 bg-white px-3 py-2 text-sm " +
+  "w-full min-h-[44px] rounded-[var(--brand-radius)] border border-slate-300 bg-white px-3 py-2 text-sm " +
   "placeholder:text-slate-400 focus:border-[var(--brand-primary)] focus:outline-none " +
   "focus:ring-1 focus:ring-[var(--brand-primary)]";
 

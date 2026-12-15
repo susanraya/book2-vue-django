@@ -246,10 +246,7 @@ async function signOut() {
       fontFamily: brand.fontBody,
     }"
   >
-    <div
-      class="mx-auto w-full max-w-[640px] px-5 pb-5 pt-5"
-      style="font-variant-numeric: tabular-nums"
-    >
+    <div class="app-container pb-5 pt-5" style="font-variant-numeric: tabular-nums">
       <header class="flex flex-wrap items-start justify-between gap-2.5">
         <div>
           <h1
@@ -410,7 +407,7 @@ async function signOut() {
           >
             All shelves
           </h2>
-          <div class="flex items-center gap-2">
+          <div class="flex w-full items-center gap-2 sm:w-auto">
             <Label for="shelf-filter" class="text-[12px]" :style="{ color: brand.neutralColor }"
               >Find</Label
             >
@@ -419,7 +416,7 @@ async function signOut() {
               v-model="query"
               type="search"
               placeholder="Shelf name"
-              class="h-11 w-44 rounded-[12px] border px-2.5 text-[14px]"
+              class="h-11 w-full rounded-[12px] border px-2.5 text-[14px] sm:w-44"
               :style="{ borderColor: lineStrong, ...ring }"
             />
           </div>

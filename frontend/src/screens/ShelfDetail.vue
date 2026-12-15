@@ -270,7 +270,7 @@ async function confirmDelete(b) {
       '--tw-ring-offset-color': brand.backgroundColor,
     }"
   >
-    <div class="mx-auto w-full max-w-[640px] px-5 py-8 sm:px-6">
+    <div class="app-container py-8">
       <button
         type="button"
         class="-ml-2 inline-flex h-11 items-center gap-2 rounded-full px-2 text-[14px] transition-colors duration-100 ease-[cubic-bezier(0.4,0,0.2,1)] hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"

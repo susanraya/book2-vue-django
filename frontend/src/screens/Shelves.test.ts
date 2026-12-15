@@ -412,3 +412,39 @@ describe("Shelves - no out-of-scope features", () => {
     );
   });
 });
+
+describe("Shelves - responsive layout", () => {
+  it("[AC-036][AC-037] uses the shared fluid container so the layout adapts between desktop and mobile widths", async () => {
+    const { wrapper } = await mountShelves();
+
+    expect(wrapper.find(".app-container").exists()).toBe(true);
+  });
+
+  it("[AC-037] keeps the shelf search a full-width, reachable control on narrow (mobile) widths", async () => {
+    const { wrapper } = await mountShelves();
+
+    const search = wrapper.find("#shelf-filter");
+    expect(search.exists()).toBe(true);
+    expect(search.classes()).toContain("w-full");
+    expect(search.classes()).toContain("sm:w-44");
+  });
+
+  it("[AC-036][AC-037] keeps every shelf action (sign out, rename, delete) at a touch-friendly, reachable size", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [{ id: 1, name: "Reading now", book_count: 4 }],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+
+    const { wrapper } = await mountShelves();
+
+    for (const label of ["Rename Reading now", "Delete Reading now"]) {
+      const action = wrapper.findAll("button").find((b) => b.attributes("aria-label") === label)!;
+      expect(action.exists()).toBe(true);
+      expect(action.classes().some((c) => c.includes("h-11") || c.includes("min-h-[44px]"))).toBe(
+        true,
+      );
+    }
+    expect(findSignOutButton(wrapper).classes()).toContain("h-11");
+  });
+});

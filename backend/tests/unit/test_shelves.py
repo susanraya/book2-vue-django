@@ -21,6 +21,13 @@ def _signed_in_get(user: User):
     return request
 
 
+def _signed_in_get_books(user: User, shelf_id: int):
+    tok = AuthToken.objects.create(key=secrets.token_urlsafe(32), user=user)
+    request = factory.get(f"/api/shelves/{shelf_id}/books")
+    request.META["HTTP_AUTHORIZATION"] = f"Bearer {tok.key}"
+    return request
+
+
 def _signed_in_post(user: User, shelf_id: int, data: dict):
     tok = AuthToken.objects.create(key=secrets.token_urlsafe(32), user=user)
     request = factory.post(f"/api/shelves/{shelf_id}/books", data, format="json")
@@ -74,6 +81,28 @@ def test_ac014_returns_an_empty_list_for_a_user_with_no_shelves() -> None:
 
     assert response.status_code == 200
     assert response.data == []
+
+
+@pytest.mark.django_db
+def test_ac033_shelves_and_their_books_are_scoped_to_their_owner() -> None:
+    alice = User.objects.create(email="alice@example.com", password_hash="x")
+    bob = User.objects.create(email="bob@example.com", password_hash="x")
+    alice_shelf = create_shelf(alice, {"name": "Fantasy Favorites"})
+    Book.objects.create(shelf=alice_shelf, title="Dune", author="Frank Herbert")
+    bob_shelf = create_shelf(bob, {"name": "Sci-Fi Reads"})
+    Book.objects.create(shelf=bob_shelf, title="Foundation", author="Isaac Asimov")
+
+    shelves_response = api_shelves(_signed_in_get(alice))
+    assert shelves_response.status_code == 200
+    names = [shelf["name"] for shelf in shelves_response.data]
+    assert names == ["Fantasy Favorites"]
+
+    books_response = api_shelves_by_id_books(
+        _signed_in_get_books(alice, alice_shelf.id), str(alice_shelf.id)
+    )
+    assert books_response.status_code == 200
+    titles = [book["title"] for book in books_response.data]
+    assert titles == ["Dune"]
 
 
 @pytest.mark.django_db

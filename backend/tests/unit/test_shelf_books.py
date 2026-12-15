@@ -77,6 +77,23 @@ def test_ac024_rejects_listing_books_of_a_shelf_not_owned_by_the_caller() -> Non
 
 
 @pytest.mark.django_db
+def test_ac034_listing_a_not_owned_shelfs_books_reveals_no_detail() -> None:
+    owner = User.objects.create(email="bob@example.com", password_hash="x")
+    other = User.objects.create(email="alice@example.com", password_hash="x")
+    shelf = Shelf.objects.create(user=owner, name="Sci-Fi Reads")
+    Book.objects.create(shelf=shelf, title="Foundation", author="Isaac Asimov")
+
+    request = _signed_in_get(other, shelf.id)
+    response = api_shelves_by_id_books(request, str(shelf.id))
+
+    assert response.status_code == 404
+    assert set(response.data.keys()) == {"code", "message"}
+    assert "Sci-Fi Reads" not in str(response.data)
+    assert "Foundation" not in str(response.data)
+    assert "Isaac Asimov" not in str(response.data)
+
+
+@pytest.mark.django_db
 def test_ac024_rejects_listing_books_without_a_session() -> None:
     owner = User.objects.create(email="nina@example.com", password_hash="x")
     shelf = Shelf.objects.create(user=owner, name="Fiction")

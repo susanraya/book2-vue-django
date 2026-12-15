@@ -226,3 +226,25 @@ describe("SignIn - sign in", () => {
     );
   });
 });
+
+describe("SignIn - responsive layout", () => {
+  it("[AC-036][AC-037] uses the shared fluid container so the layout adapts between desktop and mobile widths", async () => {
+    const wrapper = await mountSignIn();
+
+    expect(wrapper.find(".app-container").exists()).toBe(true);
+  });
+
+  it("[AC-036][AC-037] keeps the email and password fields and the submit action touch-friendly and reachable", async () => {
+    const wrapper = await mountSignIn();
+
+    for (const id of ["#email", "#password"]) {
+      const field = wrapper.find(id);
+      expect(field.exists()).toBe(true);
+      expect(field.classes()).toContain("h-11");
+    }
+    const submit = wrapper.find("form button[type='submit']");
+    expect(submit.exists()).toBe(true);
+    expect(submit.classes()).toContain("h-11");
+    expect(submit.classes()).toContain("w-full");
+  });
+});
