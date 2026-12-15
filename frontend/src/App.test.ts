@@ -30,4 +30,37 @@ describe("App", () => {
     expect(router.currentRoute.value.path).toBe("/sign-in");
     expect(wrapper.text()).not.toContain("My shelves");
   });
+
+  it("[AC-009] redirects a signed-out visitor opening the app root to sign-in with no shelf or book content", async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes });
+    await router.push("/");
+    await router.isReady();
+    const wrapper = mount(App, { global: { plugins: [router] } });
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/sign-in");
+    expect(wrapper.text()).not.toContain("My shelves");
+    expect(wrapper.text()).not.toContain("Shelf books");
+  });
+
+  it("[AC-009] redirects a signed-out visitor requesting a shelves/books page directly to sign-in with no shelf or book content", async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes });
+    await router.push("/shelf-detail");
+    await router.isReady();
+    const wrapper = mount(App, { global: { plugins: [router] } });
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/sign-in");
+    expect(wrapper.text()).not.toContain("My shelves");
+    expect(wrapper.text()).not.toContain("Shelf books");
+  });
+
+  it("[AC-009] lets a signed-in visitor reach a shelves/books page directly", async () => {
+    setSessionToken(crypto.randomUUID());
+    const router = createRouter({ history: createMemoryHistory(), routes });
+    await router.push("/shelf-detail");
+    await router.isReady();
+    const wrapper = mount(App, { global: { plugins: [router] } });
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/shelf-detail");
+    expect(wrapper.text()).toContain("Shelf books");
+  });
 });
