@@ -177,6 +177,120 @@ describe("ShelfDetail - add a book", () => {
   });
 });
 
+describe("ShelfDetail - edit title and author", () => {
+  it("[AC-028] saves a new title and author when both are provided", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [{ id: 11, title: "Piranesi", author: "Susanna Clarke", is_read: false }],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+    const newTitle = "Piranesi, Revised " + crypto.randomUUID().slice(0, 8);
+    const newAuthor = "Susanna M. Clarke " + crypto.randomUUID().slice(0, 8);
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: { id: 11, title: newTitle, author: newAuthor, is_read: false },
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+
+    const wrapper = await mountShelfDetail();
+    const editButton = wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Edit Piranesi")!;
+    await editButton.trigger("click");
+
+    await wrapper.find("#edit-title-11").setValue(newTitle);
+    await wrapper.find("#edit-author-11").setValue(newAuthor);
+    const form = wrapper.findAll("form").find((f) => f.text().includes("Edit book details"))!;
+    await form.trigger("submit");
+    await flushPromises();
+
+    expect(api.PATCH).toHaveBeenCalledWith("/api/books/{id}", {
+      params: { path: { id: "11" } },
+      body: { title: newTitle, author: newAuthor },
+    });
+    expect(wrapper.text()).toContain(newTitle);
+    expect(wrapper.text()).toContain(newAuthor);
+    expect(wrapper.text()).toContain("Saved changes to " + newTitle);
+  });
+
+  it("[AC-029] rejects saving and tells me a title is required when the title is left empty", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [{ id: 12, title: "Piranesi", author: "Susanna Clarke", is_read: false }],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+
+    const wrapper = await mountShelfDetail();
+    const editButton = wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Edit Piranesi")!;
+    await editButton.trigger("click");
+
+    await wrapper.find("#edit-title-12").setValue("");
+    const form = wrapper.findAll("form").find((f) => f.text().includes("Edit book details"))!;
+    await form.trigger("submit");
+    await flushPromises();
+
+    expect(api.PATCH).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("Give the book a title.");
+    expect((wrapper.find("#edit-author-12").element as HTMLInputElement).value).toBe(
+      "Susanna Clarke",
+    );
+  });
+
+  it("[AC-029] rejects saving and tells me an author is required when the author is left empty", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [{ id: 13, title: "Piranesi", author: "Susanna Clarke", is_read: false }],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+
+    const wrapper = await mountShelfDetail();
+    const editButton = wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Edit Piranesi")!;
+    await editButton.trigger("click");
+
+    await wrapper.find("#edit-author-13").setValue("");
+    const form = wrapper.findAll("form").find((f) => f.text().includes("Edit book details"))!;
+    await form.trigger("submit");
+    await flushPromises();
+
+    expect(api.PATCH).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("Name the author.");
+    expect((wrapper.find("#edit-title-13").element as HTMLInputElement).value).toBe("Piranesi");
+  });
+
+  it("[AC-028] leaves the book unchanged and shows the server's error when saving the edit fails", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [{ id: 14, title: "Piranesi", author: "Susanna Clarke", is_read: false }],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: undefined,
+      error: { code: "not_found", message: "Something went wrong saving the book." },
+      response: { status: 404 } as Response,
+    } as never);
+
+    const wrapper = await mountShelfDetail();
+    const editButton = wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Edit Piranesi")!;
+    await editButton.trigger("click");
+
+    await wrapper.find("#edit-title-14").setValue("New Title " + crypto.randomUUID().slice(0, 8));
+    const form = wrapper.findAll("form").find((f) => f.text().includes("Edit book details"))!;
+    await form.trigger("submit");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Something went wrong saving the book.");
+    expect((wrapper.find("#edit-author-14").element as HTMLInputElement).value).toBe(
+      "Susanna Clarke",
+    );
+  });
+});
+
 describe("ShelfDetail - toggle read status", () => {
   it("[AC-026] marks a not-read book as read and shows the new status", async () => {
     vi.mocked(api.GET).mockResolvedValue({

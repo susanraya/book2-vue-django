@@ -190,7 +190,8 @@ async function toggleRead(b) {
 
 const editingId = ref(null);
 const edit = reactive({ title: "", author: "" });
-const editError = reactive({ title: "", author: "" });
+const editError = reactive({ title: "", author: "", shelf: "" });
+const savingEdit = ref(false);
 function startEdit(b) {
   pendingDelete.value = null;
   editingId.value = b.id;
@@ -198,15 +199,36 @@ function startEdit(b) {
   edit.author = b.author;
   editError.title = "";
   editError.author = "";
+  editError.shelf = "";
 }
-function saveEdit(b) {
+
+// AC-028/AC-029: title and author are checked locally first so a missing field never
+// reaches the server; the edit is only applied once the server confirms it.
+async function saveEdit(b) {
   editError.title = edit.title.trim() ? "" : "Give the book a title.";
   editError.author = edit.author.trim() ? "" : "Name the author.";
+  editError.shelf = "";
   if (editError.title || editError.author) return;
-  b.title = edit.title.trim();
-  b.author = edit.author.trim();
-  editingId.value = null;
-  say("Saved changes to " + b.title);
+  if (savingEdit.value) return;
+  savingEdit.value = true;
+  try {
+    const { data, error } = await api.PATCH("/api/books/{id}", {
+      params: { path: { id: String(b.id) } },
+      body: { title: edit.title.trim(), author: edit.author.trim() },
+    });
+    if (error) {
+      editError.shelf = error.message || "Something went wrong saving the book. Please try again.";
+      return;
+    }
+    b.title = data.title;
+    b.author = data.author;
+    editingId.value = null;
+    say("Saved changes to " + b.title);
+  } catch {
+    editError.shelf = "Something went wrong saving the book. Please try again.";
+  } finally {
+    savingEdit.value = false;
+  }
 }
 
 const pendingDelete = ref(null);
@@ -529,13 +551,22 @@ function confirmDelete(b) {
                   </p>
                 </div>
               </div>
+              <p
+                v-if="editError.shelf"
+                class="mt-4 rounded-[12px] border p-3 text-[14px]"
+                :style="{ borderColor: brand.primaryColor }"
+                role="alert"
+              >
+                {{ editError.shelf }}
+              </p>
               <div class="mt-4 flex flex-wrap gap-3">
                 <Button
                   type="submit"
-                  class="inline-flex h-11 items-center rounded-full px-5 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                  :disabled="savingEdit"
+                  class="inline-flex h-11 items-center rounded-full px-5 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
                   :style="{ backgroundColor: brand.primaryColor, color: brand.backgroundColor }"
                 >
-                  Save changes
+                  {{ savingEdit ? "Saving..." : "Save changes" }}
                 </Button>
                 <Button
                   type="button"
