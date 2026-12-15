@@ -30,3 +30,22 @@ pytest
 ruff check .
 ruff format .
 ```
+
+### Persistence (PostgreSQL)
+
+All accounts, shelves and books are stored durably in PostgreSQL, so the same data
+is still there after the app restarts (NFR-007). The deployment is sized for
+low-volume personal use: a single web server plus one PostgreSQL database is
+sufficient, with no separate cache or queue (NFR-008).
+
+```bash
+cp .env.example .env     # DATABASE_URL already points at the db service below
+docker compose up -d db  # starts PostgreSQL on localhost:5432
+cd backend
+export $(cat ../.env | xargs)
+python manage.py migrate --run-syncdb   # creates users, shelves, books, auth_tokens
+python manage.py runserver
+```
+
+With no `DATABASE_URL` set, the backend falls back to a local SQLite file
+(`backend/app.db`) so a fresh clone still runs with nothing but `pip install`.

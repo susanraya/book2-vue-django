@@ -1,10 +1,11 @@
 <script setup>
-/* eslint-disable @typescript-eslint/no-unused-vars -- generated imports, matched generously */
-import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from "vue";
+import { ref, reactive, computed, onMounted, nextTick } from "vue";
 import { Button, Input, Label } from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
+import { setSessionToken } from "@/lib/api";
 
 const { IconX, IconAlertCircle, IconCheckCircle } = Icons;
 const navigate = useNavigate();
@@ -12,49 +13,55 @@ const navigate = useNavigate();
 /* Sign in or create account - book2 vue django */
 
 function rgba(hex, a) {
-  const h = hex.replace('#', '')
-  const f = h.length === 3 ? h.split('').map((c) => c + c).join('') : h
-  const n = parseInt(f, 16)
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`
+  const h = hex.replace("#", "");
+  const f =
+    h.length === 3
+      ? h
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : h;
+  const n = parseInt(f, 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 }
 
-const hairline = rgba(brand.neutralColor, 0.32)
-const tint = rgba(brand.neutralColor, 0.07)
+const hairline = rgba(brand.neutralColor, 0.32);
+const tint = rgba(brand.neutralColor, 0.07);
 const ring = {
-  '--tw-ring-color': brand.primaryColor,
-  '--tw-ring-offset-color': brand.backgroundColor,
-}
+  "--tw-ring-color": brand.primaryColor,
+  "--tw-ring-offset-color": brand.backgroundColor,
+};
 const fieldBase =
-  'mt-1.5 h-11 w-full rounded-[12px] border bg-transparent px-2.5 text-[16px] outline-none transition-colors duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] focus-visible:ring-2 focus-visible:ring-offset-2'
+  "mt-1.5 h-11 w-full rounded-[12px] border bg-transparent px-2.5 text-[16px] outline-none transition-colors duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] focus-visible:ring-2 focus-visible:ring-offset-2";
 
 /* Accounts that already exist in this demo database */
 const registered = ref([
-  'susan.raya@quorq.ai',
-  'marta.oyelaran@hey.com',
-  'tomas.lindqvist@fastmail.com',
-])
-const rememberedEmail = 'susan.raya@quorq.ai'
-const lastSeen = '12 Dec 2026'
+  "susan.raya@quorq.ai",
+  "marta.oyelaran@hey.com",
+  "tomas.lindqvist@fastmail.com",
+]);
+const rememberedEmail = "susan.raya@quorq.ai";
+const lastSeen = "12 Dec 2026";
 
 const modes = [
-  { key: 'signin', label: 'Sign in' },
-  { key: 'signup', label: 'Create account' },
-]
-const mode = ref('signin')
-const email = ref('')
-const password = ref('')
-const errors = reactive({ email: '', password: '', form: '' })
-const status = ref('idle') /* idle | loading | success */
-const attempts = ref(0)
-const takenEmail = ref('')
-const doneAs = ref('')
-const doneMode = ref('signin')
-const showNotice = ref(true)
-const mounted = ref(false)
+  { key: "signin", label: "Sign in" },
+  { key: "signup", label: "Create account" },
+];
+const mode = ref("signin");
+const email = ref("");
+const password = ref("");
+const errors = reactive({ email: "", password: "", form: "" });
+const status = ref("idle"); /* idle | loading | success */
+const attempts = ref(0);
+const takenEmail = ref("");
+const doneAs = ref("");
+const doneMode = ref("signin");
+const showNotice = ref(true);
+const mounted = ref(false);
 
-let timer = null
-onMounted(() => { mounted.value = true })
-onUnmounted(() => { if (timer) clearTimeout(timer) })
+onMounted(() => {
+  mounted.value = true;
+});
 
 const spines = [
   { w: 6, h: 20, o: 1 },
@@ -64,115 +71,144 @@ const spines = [
   { w: 6, h: 10, o: 0.65 },
   { w: 8, h: 20, o: 0.45 },
   { w: 4, h: 8, o: 0.8 },
-]
+];
 
-const heading = computed(() => (mode.value === 'signin' ? 'Sign in' : 'Create your account'))
+const heading = computed(() => (mode.value === "signin" ? "Sign in" : "Create your account"));
 const subhead = computed(() =>
-  mode.value === 'signin'
-    ? 'Your shelves and the books on them, open to you alone.'
-    : 'One email, one password. That is the whole sign up.'
-)
+  mode.value === "signin"
+    ? "Your shelves and the books on them, open to you alone."
+    : "One email, one password. That is the whole sign up.",
+);
 const submitLabel = computed(() => {
-  if (status.value === 'loading') return mode.value === 'signin' ? 'Signing you in' : 'Creating your account'
-  return mode.value === 'signin' ? 'Sign in' : 'Create account'
-})
+  if (status.value === "loading")
+    return mode.value === "signin" ? "Signing you in" : "Creating your account";
+  return mode.value === "signin" ? "Sign in" : "Create account";
+});
 
 function clearErrors() {
-  errors.email = ''
-  errors.password = ''
-  errors.form = ''
-  takenEmail.value = ''
+  errors.email = "";
+  errors.password = "";
+  errors.form = "";
+  takenEmail.value = "";
 }
 
 function setMode(key, keepEmail = true) {
-  if (mode.value === key) return
-  mode.value = key
-  clearErrors()
-  password.value = ''
-  if (!keepEmail) email.value = ''
+  if (mode.value === key) return;
+  mode.value = key;
+  clearErrors();
+  password.value = "";
+  if (!keepEmail) email.value = "";
 }
 
 function onTabKey(dir) {
-  const i = modes.findIndex((m) => m.key === mode.value)
-  const next = modes[(i + dir + modes.length) % modes.length]
-  setMode(next.key)
+  const i = modes.findIndex((m) => m.key === mode.value);
+  const next = modes[(i + dir + modes.length) % modes.length];
+  setMode(next.key);
   nextTick(() => {
-    const el = document.getElementById('tab-' + next.key)
-    if (el) el.focus()
-  })
+    const el = document.getElementById("tab-" + next.key);
+    if (el) el.focus();
+  });
 }
 
 function focusField(id) {
   nextTick(() => {
-    const el = document.getElementById(id)
-    if (el) el.focus()
-  })
+    const el = document.getElementById(id);
+    if (el) el.focus();
+  });
 }
 
-function submit() {
-  if (status.value === 'loading') return
-  clearErrors()
-  const addr = email.value.trim()
+async function submit() {
+  if (status.value === "loading") return;
+  clearErrors();
+  const addr = email.value.trim();
 
-  if (!addr) errors.email = 'Enter the email you use for this bookshelf.'
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(addr)) errors.email = 'That is not a complete email address. Check for a missing @ or domain.'
+  if (!addr) errors.email = "Enter the email you use for this bookshelf.";
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(addr))
+    errors.email = "That is not a complete email address. Check for a missing @ or domain.";
 
-  if (!password.value) errors.password = 'Enter your password.'
-  else if (mode.value === 'signup' && password.value.length < 8) errors.password = 'Use at least 8 characters.'
+  if (!password.value) errors.password = "Enter your password.";
+  else if (mode.value === "signup" && password.value.length < 8)
+    errors.password = "Use at least 8 characters.";
 
-  if (errors.email) return focusField('email')
-  if (errors.password) return focusField('password')
+  if (errors.email) return focusField("email");
+  if (errors.password) return focusField("password");
 
-  status.value = 'loading'
-  timer = setTimeout(() => {
-    const known = registered.value.includes(addr.toLowerCase())
-    if (mode.value === 'signin') {
-      if (known && password.value.length >= 8) {
-        doneAs.value = addr
-        doneMode.value = 'signin'
-        status.value = 'success'
-      } else {
-        attempts.value += 1
-        status.value = 'idle'
-        errors.form = 'That email and password do not match an account.'
-        focusField('password')
+  status.value = "loading";
+
+  if (mode.value === "signup") {
+    try {
+      const { data, error, response } = await api.POST("/api/auth/signup", {
+        body: { email: addr, password: password.value },
+      });
+      if (data) {
+        registered.value.push(data.email.toLowerCase());
+        doneAs.value = data.email;
+        doneMode.value = "signup";
+        status.value = "success";
+        return;
       }
-    } else {
-      if (known) {
-        status.value = 'idle'
-        takenEmail.value = addr
-        errors.email = 'That email is already registered.'
-        focusField('email')
+      status.value = "idle";
+      if (response.status === 409) {
+        takenEmail.value = addr;
+        errors.email = error?.message || "That email is already registered.";
+        focusField("email");
       } else {
-        registered.value.push(addr.toLowerCase())
-        doneAs.value = addr
-        doneMode.value = 'signup'
-        status.value = 'success'
+        errors.form =
+          error?.message || "That email or password could not be used. Check them and try again.";
+        focusField("email");
       }
+    } catch {
+      status.value = "idle";
+      errors.form = "Something went wrong talking to the server. Try again.";
     }
-  }, 700)
+    return;
+  }
+
+  try {
+    const { data, error } = await api.POST("/api/auth/signin", {
+      body: { email: addr, password: password.value },
+    });
+    if (data) {
+      setSessionToken(data.token);
+      doneAs.value = addr;
+      doneMode.value = "signin";
+      status.value = "success";
+    } else {
+      attempts.value += 1;
+      status.value = "idle";
+      errors.form = error?.message || "That email and password do not match an account.";
+      focusField("password");
+    }
+  } catch {
+    status.value = "idle";
+    errors.form = "Something went wrong talking to the server. Try again.";
+  }
 }
 
 function startOver() {
-  status.value = 'idle'
-  email.value = ''
-  password.value = ''
-  attempts.value = 0
-  clearErrors()
-  mode.value = 'signin'
+  status.value = "idle";
+  email.value = "";
+  password.value = "";
+  attempts.value = 0;
+  clearErrors();
+  mode.value = "signin";
 }
 
 function useRemembered() {
-  email.value = rememberedEmail
-  clearErrors()
-  focusField('password')
+  email.value = rememberedEmail;
+  clearErrors();
+  focusField("password");
 }
 </script>
 
 <template>
   <div
     class="flex min-h-screen flex-col"
-    :style="{ backgroundColor: brand.backgroundColor, color: brand.accentColor, fontFamily: brand.fontBody }"
+    :style="{
+      backgroundColor: brand.backgroundColor,
+      color: brand.accentColor,
+      fontFamily: brand.fontBody,
+    }"
   >
     <main class="flex flex-1 items-center justify-center p-5">
       <div class="w-full max-w-[640px]">
@@ -190,7 +226,7 @@ function useRemembered() {
                 opacity: s.o,
                 transform: mounted ? 'scaleY(1)' : 'scaleY(0.2)',
                 transformOrigin: 'bottom',
-                transitionDelay: (i * 20) + 'ms',
+                transitionDelay: i * 20 + 'ms',
               }"
             />
           </div>
@@ -214,8 +250,8 @@ function useRemembered() {
             >
               <IconAlertCircle class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <p class="text-[14px] leading-6">
-                Your shelves are private, so they stay closed until you sign in. Last session on this
-                browser ended {{ lastSeen }}.
+                Your shelves are private, so they stay closed until you sign in. Last session on
+                this browser ended {{ lastSeen }}.
               </p>
               <button
                 type="button"
@@ -236,22 +272,39 @@ function useRemembered() {
           >
             <div v-if="status === 'success'" key="done">
               <div class="flex items-center gap-2">
-                <IconCheckCircle class="h-5 w-5" aria-hidden="true" :style="{ color: brand.primaryColor }" />
-                <h1 class="text-[20px] font-semibold leading-tight" :style="{ color: brand.primaryColor }">
-                  {{ doneMode === 'signup' ? 'Account created' : 'Signed in' }}
+                <IconCheckCircle
+                  class="h-5 w-5"
+                  aria-hidden="true"
+                  :style="{ color: brand.primaryColor }"
+                />
+                <h1
+                  class="text-[20px] font-semibold leading-tight"
+                  :style="{ color: brand.primaryColor }"
+                >
+                  {{ doneMode === "signup" ? "Account created" : "Signed in" }}
                 </h1>
               </div>
               <p class="mt-2 text-[16px] leading-6" :style="{ color: brand.neutralColor }">
-                {{ doneMode === 'signup'
-                  ? 'You are signed in as ' + doneAs + '. Start by making a shelf, then put books on it.'
-                  : 'Signed in as ' + doneAs + '. Everything on your shelves is where you left it.' }}
+                {{
+                  doneMode === "signup"
+                    ? "You are signed in as " +
+                      doneAs +
+                      ". Start by making a shelf, then put books on it."
+                    : "Signed in as " +
+                      doneAs +
+                      ". Everything on your shelves is where you left it."
+                }}
               </p>
               <Button
                 class="mt-5 h-11 w-full rounded-[12px] text-[16px] font-medium transition-opacity duration-150 hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2"
-                :style="{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, ...ring }"
+                :style="{
+                  backgroundColor: brand.primaryColor,
+                  color: brand.backgroundColor,
+                  ...ring,
+                }"
                 @click="navigate('shelves')"
               >
-                {{ doneMode === 'signup' ? 'Make my first shelf' : 'Open my shelves' }}
+                {{ doneMode === "signup" ? "Make my first shelf" : "Open my shelves" }}
               </Button>
               <button
                 type="button"
@@ -264,7 +317,10 @@ function useRemembered() {
             </div>
 
             <div v-else key="form">
-              <h1 class="text-[20px] font-semibold leading-tight" :style="{ color: brand.primaryColor }">
+              <h1
+                class="text-[20px] font-semibold leading-tight"
+                :style="{ color: brand.primaryColor }"
+              >
                 {{ heading }}
               </h1>
               <p class="mt-1.5 text-[14px] leading-6" :style="{ color: brand.neutralColor }">
@@ -287,9 +343,15 @@ function useRemembered() {
                   :aria-controls="'panel-' + t.key"
                   :tabindex="mode === t.key ? 0 : -1"
                   class="h-11 rounded-full px-5 text-[14px] font-medium transition-colors duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] focus-visible:ring-2 focus-visible:ring-offset-2"
-                  :style="mode === t.key
-                    ? { backgroundColor: brand.primaryColor, color: brand.backgroundColor, ...ring }
-                    : { color: brand.neutralColor, ...ring }"
+                  :style="
+                    mode === t.key
+                      ? {
+                          backgroundColor: brand.primaryColor,
+                          color: brand.backgroundColor,
+                          ...ring,
+                        }
+                      : { color: brand.neutralColor, ...ring }
+                  "
                   @click="setMode(t.key)"
                   @keydown.left.prevent="onTabKey(-1)"
                   @keydown.right.prevent="onTabKey(1)"
@@ -307,7 +369,11 @@ function useRemembered() {
                 @submit.prevent="submit"
               >
                 <div>
-                  <Label for="email" class="text-[14px] font-medium" :style="{ color: brand.accentColor }">
+                  <Label
+                    for="email"
+                    class="text-[14px] font-medium"
+                    :style="{ color: brand.accentColor }"
+                  >
                     Email
                   </Label>
                   <Input
@@ -319,7 +385,11 @@ function useRemembered() {
                     :aria-invalid="errors.email ? 'true' : 'false'"
                     :aria-describedby="errors.email ? 'email-error' : undefined"
                     :class="fieldBase"
-                    :style="{ borderColor: errors.email ? brand.primaryColor : hairline, color: brand.accentColor, ...ring }"
+                    :style="{
+                      borderColor: errors.email ? brand.primaryColor : hairline,
+                      color: brand.accentColor,
+                      ...ring,
+                    }"
                     placeholder="you@yourdomain.com"
                   />
                   <p
@@ -353,7 +423,11 @@ function useRemembered() {
                 </div>
 
                 <div class="mt-5">
-                  <Label for="password" class="text-[14px] font-medium" :style="{ color: brand.accentColor }">
+                  <Label
+                    for="password"
+                    class="text-[14px] font-medium"
+                    :style="{ color: brand.accentColor }"
+                  >
                     Password
                   </Label>
                   <p
@@ -370,9 +444,19 @@ function useRemembered() {
                     type="password"
                     :autocomplete="mode === 'signin' ? 'current-password' : 'new-password'"
                     :aria-invalid="errors.password ? 'true' : 'false'"
-                    :aria-describedby="errors.password ? 'password-error' : (mode === 'signup' ? 'password-help' : undefined)"
+                    :aria-describedby="
+                      errors.password
+                        ? 'password-error'
+                        : mode === 'signup'
+                          ? 'password-help'
+                          : undefined
+                    "
                     :class="fieldBase"
-                    :style="{ borderColor: errors.password ? brand.primaryColor : hairline, color: brand.accentColor, ...ring }"
+                    :style="{
+                      borderColor: errors.password ? brand.primaryColor : hairline,
+                      color: brand.accentColor,
+                      ...ring,
+                    }"
                     placeholder="&lt;your-password&gt;"
                   />
                   <p
@@ -399,7 +483,11 @@ function useRemembered() {
                     <IconAlertCircle class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     <p class="text-[14px] leading-5">
                       {{ errors.form }}
-                      <span v-if="attempts >= 2" class="block" :style="{ color: brand.neutralColor }">
+                      <span
+                        v-if="attempts >= 2"
+                        class="block"
+                        :style="{ color: brand.neutralColor }"
+                      >
                         Check for a stray space at the start of either field, then try once more.
                       </span>
                     </p>
@@ -410,16 +498,29 @@ function useRemembered() {
                   type="submit"
                   :disabled="status === 'loading'"
                   class="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-[12px] text-[16px] font-medium transition-opacity duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-offset-2"
-                  :style="{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, ...ring }"
+                  :style="{
+                    backgroundColor: brand.primaryColor,
+                    color: brand.backgroundColor,
+                    ...ring,
+                  }"
                 >
                   <span
                     v-if="status === 'loading'"
                     class="flex items-end gap-1 motion-safe:animate-pulse"
                     aria-hidden="true"
                   >
-                    <span class="block h-2 w-1 rounded-[1px]" :style="{ backgroundColor: brand.backgroundColor }" />
-                    <span class="block h-2.5 w-1 rounded-[1px]" :style="{ backgroundColor: brand.backgroundColor }" />
-                    <span class="block h-1.5 w-1 rounded-[1px]" :style="{ backgroundColor: brand.backgroundColor }" />
+                    <span
+                      class="block h-2 w-1 rounded-[1px]"
+                      :style="{ backgroundColor: brand.backgroundColor }"
+                    />
+                    <span
+                      class="block h-2.5 w-1 rounded-[1px]"
+                      :style="{ backgroundColor: brand.backgroundColor }"
+                    />
+                    <span
+                      class="block h-1.5 w-1 rounded-[1px]"
+                      :style="{ backgroundColor: brand.backgroundColor }"
+                    />
                   </span>
                   {{ submitLabel }}
                 </Button>
@@ -430,7 +531,8 @@ function useRemembered() {
                     Ask whoever set up the server to make you a new account.
                   </template>
                   <template v-else>
-                    Creating an account signs you straight in. No confirmation email, no card details.
+                    Creating an account signs you straight in. No confirmation email, no card
+                    details.
                   </template>
                 </p>
               </form>
@@ -445,7 +547,11 @@ function useRemembered() {
         <p class="text-[12px]" :style="{ color: brand.neutralColor }">
           book2 vue django, a personal bookshelf.
         </p>
-        <p class="text-[12px]" style="font-variant-numeric: tabular-nums" :style="{ color: brand.neutralColor }">
+        <p
+          class="text-[12px]"
+          style="font-variant-numeric: tabular-nums"
+          :style="{ color: brand.neutralColor }"
+        >
           Every shelf holds up to 50 books.
         </p>
       </div>
