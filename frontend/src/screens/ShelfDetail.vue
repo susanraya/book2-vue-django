@@ -232,10 +232,30 @@ async function saveEdit(b) {
 }
 
 const pendingDelete = ref(null);
-function confirmDelete(b) {
-  books.value = books.value.filter((x) => x.id !== b.id);
-  pendingDelete.value = null;
-  say("Deleted " + b.title);
+const deletingId = ref(null);
+
+// AC-030/AC-031/AC-032: the confirmation prompt is shown before anything is sent to the
+// server; the book is only removed once the server confirms the deletion, and cancelling
+// leaves the book on the shelf untouched.
+async function confirmDelete(b) {
+  if (deletingId.value === b.id) return;
+  deletingId.value = b.id;
+  try {
+    const { error } = await api.DELETE("/api/books/{id}", {
+      params: { path: { id: String(b.id) } },
+    });
+    if (error) {
+      say(error.message || "Something went wrong deleting the book. Please try again.");
+      return;
+    }
+    books.value = books.value.filter((x) => x.id !== b.id);
+    pendingDelete.value = null;
+    say("Deleted " + b.title);
+  } catch {
+    say("Something went wrong deleting the book. Please try again.");
+  } finally {
+    deletingId.value = null;
+  }
 }
 </script>
 
@@ -587,15 +607,17 @@ function confirmDelete(b) {
               </p>
               <div class="mt-4 flex flex-wrap gap-3">
                 <Button
-                  class="inline-flex h-11 items-center gap-2 rounded-full px-5 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                  :disabled="deletingId === b.id"
+                  class="inline-flex h-11 items-center gap-2 rounded-full px-5 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
                   :style="{ backgroundColor: brand.primaryColor, color: brand.backgroundColor }"
                   @click="confirmDelete(b)"
                 >
                   <IconTrash class="h-4 w-4" aria-hidden="true" />
-                  Delete permanently
+                  {{ deletingId === b.id ? "Deleting..." : "Delete permanently" }}
                 </Button>
                 <Button
-                  class="inline-flex h-11 items-center rounded-full border px-4 text-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                  :disabled="deletingId === b.id"
+                  class="inline-flex h-11 items-center rounded-full border px-4 text-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
                   :style="{ borderColor: line }"
                   @click="pendingDelete = null"
                 >

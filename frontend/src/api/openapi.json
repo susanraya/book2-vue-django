@@ -289,8 +289,15 @@
                     {}
                 ],
                 "responses": {
-                    "204": {
-                        "description": "No response body"
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BookDeleteResponse"
+                                }
+                            }
+                        },
+                        "description": ""
                     },
                     "401": {
                         "content": {
@@ -714,6 +721,18 @@
     },
     "components": {
         "schemas": {
+            "BookDeleteResponse": {
+                "type": "object",
+                "description": "DELETE /api/books/{id} 200 response: confirms the book was permanently removed.",
+                "properties": {
+                    "deleted": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "deleted"
+                ]
+            },
             "BookOut": {
                 "type": "object",
                 "description": "A book as returned by the books endpoints.",

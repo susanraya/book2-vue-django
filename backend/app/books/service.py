@@ -18,6 +18,16 @@ class BookServiceError(Exception):
         super().__init__(error["message"])
 
 
+def delete_book(book: Book) -> None:
+    """Permanently remove `book` from its shelf (AC-031).
+
+    There is no undo or trash: the row is gone from the database once this
+    returns. Confirmation is a UI concern; by the time this is called the
+    deletion is final.
+    """
+    book.delete()
+
+
 def update_book(book: Book, data: dict) -> Book:
     """Validate `data` against BookPatchRequest and apply it to `book`.
 

@@ -131,6 +131,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description DELETE /api/books/{id} 200 response: confirms the book was permanently removed. */
+        BookDeleteResponse: {
+            deleted: boolean;
+        };
         /** @description A book as returned by the books endpoints. */
         BookOut: {
             id: number;
@@ -334,12 +338,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No response body */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["BookDeleteResponse"];
+                };
             };
             401: {
                 headers: {

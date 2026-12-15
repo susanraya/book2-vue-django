@@ -15,7 +15,7 @@ from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from app.books.service import BookServiceError, update_book
+from app.books.service import BookServiceError, delete_book, update_book
 from app.errors import (
     BOOK_FIELDS_REQUIRED,
     BOOK_NOT_FOUND,
@@ -34,6 +34,7 @@ from app.errors import (
 )
 from app.models import AuthToken, Book, Shelf, User
 from app.serializers import (
+    BookDeleteResponse,
     BookOut,
     BookPatchRequest,
     BookRequest,
@@ -325,7 +326,7 @@ def api_shelves_by_id_books(request: Request, id: str) -> Response:
 @extend_schema(
     methods=["DELETE"],
     operation_id="delete_api_books_by_id",
-    responses={204: None, 401: ErrorOut, 404: ErrorOut},
+    responses={200: BookDeleteResponse, 401: ErrorOut, 404: ErrorOut},
 )
 @api_view(["PATCH", "DELETE"])
 def api_books_by_id(request: Request, id: str) -> Response:
@@ -339,8 +340,8 @@ def api_books_by_id(request: Request, id: str) -> Response:
         return _error_response(BOOK_NOT_FOUND)
 
     if request.method == "DELETE":
-        book.delete()
-        return Response(status=204)
+        delete_book(book)
+        return Response(BookDeleteResponse({"deleted": True}).data, status=200)
 
     try:
         book = update_book(book, request.data)

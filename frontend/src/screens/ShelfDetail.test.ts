@@ -369,3 +369,102 @@ describe("ShelfDetail - toggle read status", () => {
     expect(wrapper.text()).toContain("Something went wrong updating the book.");
   });
 });
+
+describe("ShelfDetail - delete a book", () => {
+  it("[AC-030] shows a confirmation prompt before removing the book", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [{ id: 21, title: "Piranesi", author: "Susanna Clarke", is_read: false }],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+
+    const wrapper = await mountShelfDetail();
+    const deleteButton = wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Delete Piranesi")!;
+    await deleteButton.trigger("click");
+
+    expect(api.DELETE).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("Delete Piranesi for good?");
+    expect(wrapper.text()).toContain("Piranesi");
+    expect(wrapper.text()).toContain("Delete permanently");
+    expect(wrapper.text()).toContain("Keep it");
+  });
+
+  it("[AC-031] permanently removes the book from the shelf when I confirm", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [{ id: 22, title: "Piranesi", author: "Susanna Clarke", is_read: false }],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+    vi.mocked(api.DELETE).mockResolvedValue({
+      data: { deleted: true },
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+
+    const wrapper = await mountShelfDetail();
+    const deleteButton = wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Delete Piranesi")!;
+    await deleteButton.trigger("click");
+
+    const confirmButton = wrapper.findAll("button").find((b) => b.text() === "Delete permanently")!;
+    await confirmButton.trigger("click");
+    await flushPromises();
+
+    expect(api.DELETE).toHaveBeenCalledWith("/api/books/{id}", {
+      params: { path: { id: "22" } },
+    });
+    expect(wrapper.findAll("h3").some((h) => h.text() === "Piranesi")).toBe(false);
+    expect(wrapper.text()).toContain("Deleted Piranesi");
+  });
+
+  it("[AC-032] keeps the book on the shelf when I cancel the confirmation", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [{ id: 23, title: "Piranesi", author: "Susanna Clarke", is_read: false }],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+
+    const wrapper = await mountShelfDetail();
+    const deleteButton = wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Delete Piranesi")!;
+    await deleteButton.trigger("click");
+
+    const cancelButton = wrapper.findAll("button").find((b) => b.text() === "Keep it")!;
+    await cancelButton.trigger("click");
+    await flushPromises();
+
+    expect(api.DELETE).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("Piranesi");
+    expect(wrapper.text()).not.toContain("Delete Piranesi for good?");
+  });
+
+  it("[AC-031] leaves the book on the shelf and shows the server's error when deletion fails", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [{ id: 24, title: "Piranesi", author: "Susanna Clarke", is_read: false }],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+    vi.mocked(api.DELETE).mockResolvedValue({
+      data: undefined,
+      error: { code: "not_found", message: "Something went wrong deleting the book." },
+      response: { status: 404 } as Response,
+    } as never);
+
+    const wrapper = await mountShelfDetail();
+    const deleteButton = wrapper
+      .findAll("button")
+      .find((b) => b.attributes("aria-label") === "Delete Piranesi")!;
+    await deleteButton.trigger("click");
+
+    const confirmButton = wrapper.findAll("button").find((b) => b.text() === "Delete permanently")!;
+    await confirmButton.trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Piranesi");
+    expect(wrapper.text()).toContain("Something went wrong deleting the book.");
+  });
+});
