@@ -34,3 +34,15 @@ class SignInResponse(serializers.Serializer):
     """POST /api/auth/signin 200 response: the opaque session token."""
 
     token = serializers.CharField()
+
+
+class SignOutRequest(serializers.Serializer):
+    """POST /api/auth/signout request body: the session token to revoke."""
+
+    token = serializers.CharField()
+
+
+class SignOutResponse(serializers.Serializer):
+    """POST /api/auth/signout 200 response: confirms the session has ended."""
+
+    signed_out = serializers.BooleanField()

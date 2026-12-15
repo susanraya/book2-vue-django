@@ -21,12 +21,16 @@ from app.errors import (
     EMAIL_REQUIRED,
     INVALID_CREDENTIALS,
     PASSWORD_REQUIRED,
+    SESSION_INVALID,
+    TOKEN_REQUIRED,
 )
 from app.models import AuthToken, User
 from app.serializers import (
     ErrorOut,
     SignInRequest,
     SignInResponse,
+    SignOutRequest,
+    SignOutResponse,
     SignupRequest,
     SignupResponse,
 )
@@ -36,6 +40,25 @@ from app.stubs import not_implemented
 def _error_response(error: dict) -> Response:
     body = ErrorOut({"code": error["code"], "message": error["message"]}).data
     return Response(body, status=error["status"])
+
+
+def _authenticated_user(request: Request) -> User | None:
+    """Resolve the signed-in user from the `Authorization: Bearer <token>` header.
+
+    Returns None when the header is missing, malformed, or the token does not match
+    an active session (AC-008, NFR-002): the caller then refuses the request.
+    """
+    header = request.headers.get("Authorization", "")
+    prefix = "Bearer "
+    if not header.startswith(prefix):
+        return None
+    token = header[len(prefix) :].strip()
+    if not token:
+        return None
+    try:
+        return AuthToken.objects.select_related("user").get(key=token).user
+    except AuthToken.DoesNotExist:
+        return None
 
 
 @extend_schema(
@@ -100,13 +123,22 @@ def api_auth_signin(request: Request) -> Response:
 @extend_schema(
     methods=["POST"],
     operation_id="post_api_auth_signout",
-    request=OpenApiTypes.OBJECT,
-    responses=OpenApiTypes.OBJECT,
+    request=SignOutRequest,
+    responses={200: SignOutResponse, 400: ErrorOut, 401: ErrorOut},
 )
 @api_view(["POST"])
 def api_auth_signout(request: Request) -> Response:
     """POST: End the current session by revoking the opaque token on the server."""
-    return Response(not_implemented(request, "/api/auth/signout"))
+    serializer = SignOutRequest(data=request.data)
+    if not serializer.is_valid():
+        return _error_response(TOKEN_REQUIRED)
+
+    token = serializer.validated_data["token"]
+    deleted, _ = AuthToken.objects.filter(key=token).delete()
+    if deleted == 0:
+        return _error_response(SESSION_INVALID)
+
+    return Response(SignOutResponse({"signed_out": True}).data, status=200)
 
 
 @extend_schema(methods=["GET"], operation_id="get_api_shelves", responses=OpenApiTypes.OBJECT)
@@ -119,6 +151,8 @@ def api_auth_signout(request: Request) -> Response:
 @api_view(["GET", "POST"])
 def api_shelves(request: Request) -> Response:
     """GET: List the signed-in user's shelves; empty list for a new user. POST: Create a shelf with a 1-100 character name unique to the user; duplicate returns 'name is taken'."""
+    if _authenticated_user(request) is None:
+        return _error_response(SESSION_INVALID)
     return Response(not_implemented(request, "/api/shelves"))
 
 
@@ -134,6 +168,8 @@ def api_shelves(request: Request) -> Response:
 @api_view(["PATCH", "DELETE"])
 def api_shelves_by_id(request: Request, id: str) -> Response:
     """PATCH: Rename a shelf, re-checking length and per-user uniqueness. Not-owned shelf returns 404. DELETE: Permanently delete a shelf and all its books (confirmation handled in the UI). Not-owned shelf returns 404."""
+    if _authenticated_user(request) is None:
+        return _error_response(SESSION_INVALID)
     return Response(not_implemented(request, "/api/shelves/{id}"))
 
 
@@ -149,6 +185,8 @@ def api_shelves_by_id(request: Request, id: str) -> Response:
 @api_view(["GET", "POST"])
 def api_shelves_by_id_books(request: Request, id: str) -> Response:
     """GET: List a shelf's books newest-first with title, author and read status. Not-owned shelf returns 404. POST: Add a book with required title and author, defaulting is_read false. Returns 'shelf is full' when at MAX_BOOKS_PER_SHELF."""
+    if _authenticated_user(request) is None:
+        return _error_response(SESSION_INVALID)
     return Response(not_implemented(request, "/api/shelves/{id}/books"))
 
 
@@ -164,4 +202,6 @@ def api_shelves_by_id_books(request: Request, id: str) -> Response:
 @api_view(["PATCH", "DELETE"])
 def api_books_by_id(request: Request, id: str) -> Response:
     """PATCH: Edit title/author (both required when present) and/or toggle is_read. Not-owned book returns 404. DELETE: Permanently delete a book (confirmation handled in the UI). Not-owned book returns 404."""
+    if _authenticated_user(request) is None:
+        return _error_response(SESSION_INVALID)
     return Response(not_implemented(request, "/api/books/{id}"))

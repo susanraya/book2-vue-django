@@ -34,3 +34,15 @@ INVALID_CREDENTIALS = {
     "code": "invalid_credentials",
     "message": "Incorrect email or password.",
 }
+
+TOKEN_REQUIRED = {
+    "status": 400,
+    "code": "token_required",
+    "message": "A session token is required.",
+}
+
+SESSION_INVALID = {
+    "status": 401,
+    "code": "session_invalid",
+    "message": "Your session has ended. Please sign in again.",
+}

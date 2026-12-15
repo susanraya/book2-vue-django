@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/signout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description POST: End the current session by revoking the opaque token on the server. */
+        post: operations["post_api_auth_signout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/signup": {
         parameters: {
             query?: never;
@@ -56,6 +73,14 @@ export interface components {
         /** @description POST /api/auth/signin 200 response: the opaque session token. */
         SignInResponse: {
             token: string;
+        };
+        /** @description POST /api/auth/signout request body: the session token to revoke. */
+        SignOutRequest: {
+            token: string;
+        };
+        /** @description POST /api/auth/signout 200 response: confirms the session has ended. */
+        SignOutResponse: {
+            signed_out: boolean;
         };
         /** @description POST /api/auth/signup request body. */
         SignupRequest: {
@@ -98,6 +123,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignInResponse"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    post_api_auth_signout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignOutRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SignOutRequest"];
+                "multipart/form-data": components["schemas"]["SignOutRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignOutResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
             401: {

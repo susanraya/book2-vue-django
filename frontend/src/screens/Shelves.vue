@@ -4,6 +4,8 @@ import { Button, Input, Label, Badge, Empty } from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
+import { getSessionToken, clearSessionToken } from "@/lib/api";
 
 const {
   IconPlus,
@@ -47,6 +49,7 @@ const renamingId = ref(null);
 const renameValue = ref("");
 const renameError = ref("");
 const nameInput = ref(null);
+const signingOut = ref(false);
 
 const timers = [];
 function later(fn, ms) {
@@ -162,6 +165,26 @@ function focusNew() {
 function fillFor(shelf) {
   return Math.max(3, Math.round((shelf.books / MAX_BOOKS_PER_SHELF) * 100));
 }
+
+// AC-007: ending the session, on the server first so the token is revoked, then always
+// locally and back to sign-in, even if the server call fails (the token still has to stop
+// working locally rather than leave the screen signed in with a dead session).
+async function signOut() {
+  if (signingOut.value) return;
+  signingOut.value = true;
+  try {
+    const token = getSessionToken();
+    if (token) {
+      await api.POST("/api/auth/signout", { body: { token } });
+    }
+  } catch {
+    // Best-effort: the session still ends locally below.
+  } finally {
+    clearSessionToken();
+    signingOut.value = false;
+    navigate("sign-in");
+  }
+}
 </script>
 
 <template>
@@ -191,9 +214,10 @@ function fillFor(shelf) {
         </div>
         <button
           type="button"
-          class="h-11 rounded-full border px-5 text-[14px] font-medium transition-colors duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] hover:bg-[rgba(23,23,23,0.045)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none"
+          class="h-11 rounded-full border px-5 text-[14px] font-medium transition-colors duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] hover:bg-[rgba(23,23,23,0.045)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none disabled:opacity-60"
           :style="{ borderColor: lineStrong, ...ring }"
-          @click="navigate('sign-in')"
+          :disabled="signingOut"
+          @click="signOut"
         >
           Sign out
         </button>

@@ -59,6 +59,70 @@
                 }
             }
         },
+        "/api/auth/signout": {
+            "post": {
+                "operationId": "post_api_auth_signout",
+                "description": "POST: End the current session by revoking the opaque token on the server.",
+                "tags": [
+                    "signout"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SignOutRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SignOutRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SignOutRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SignOutResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorOut"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorOut"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/auth/signup": {
             "post": {
                 "operationId": "post_api_auth_signup",
@@ -169,6 +233,30 @@
                 },
                 "required": [
                     "token"
+                ]
+            },
+            "SignOutRequest": {
+                "type": "object",
+                "description": "POST /api/auth/signout request body: the session token to revoke.",
+                "properties": {
+                    "token": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "token"
+                ]
+            },
+            "SignOutResponse": {
+                "type": "object",
+                "description": "POST /api/auth/signout 200 response: confirms the session has ended.",
+                "properties": {
+                    "signed_out": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "signed_out"
                 ]
             },
             "SignupRequest": {
