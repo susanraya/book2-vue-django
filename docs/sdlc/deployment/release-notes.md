@@ -3,6 +3,18 @@
 > Maintained by QuorQ AI SDLC. Text between `sdlc:auto` markers is regenerated; anything outside them is yours and is kept.
 
 <!-- sdlc:auto:start releases -->
+## 749576c75b61 — 2026-12-15
+
+**Commit:** `749576c`
+
+**Delivered:**
+- US-004: Restrict signed-out visitors to the sign-in page
+- US-005: Create a shelf
+- US-006: View my shelves
+- US-007: Rename a shelf
+- US-008: Delete a shelf and its books
+- US-018: Keep email, payments and file uploads out of scope
+
 ## 183356ef88ca — 2026-12-15
 
 **Commit:** `183356e`
