@@ -26,18 +26,11 @@ const lineStrong = "rgba(23,23,23,0.24)";
 const tint = "rgba(23,23,23,0.045)";
 const ring = { "--tw-ring-color": "#171717", "--tw-ring-offset-color": "#ffffff" };
 
-const shelves = ref([
-  { id: 7, name: "Reading now", books: 4, added: "12 Dec", fresh: false },
-  { id: 6, name: "Finished 2026", books: 41, added: "9 Dec", fresh: false },
-  { id: 5, name: "Danish crime", books: 12, added: "6 Dec", fresh: false },
-  { id: 4, name: "Cookbooks", books: 50, added: "4 Dec", fresh: false },
-  { id: 3, name: "Borrowed from Mira", books: 3, added: "29 Nov", missing: true, fresh: false },
-  { id: 2, name: "Poetry, slow reads", books: 9, added: "21 Nov", fresh: false },
-  { id: 1, name: "Someday", books: 0, added: null, fresh: false },
-]);
+const shelves = ref([]);
+const loadError = ref("");
 
 const loading = ref(true);
-const syncedAt = ref("2 minutes ago");
+const syncedAt = ref("");
 const query = ref("");
 const newName = ref("");
 const formError = ref("");
@@ -55,12 +48,35 @@ const timers = [];
 function later(fn, ms) {
   timers.push(setTimeout(fn, ms));
 }
-onMounted(() =>
-  later(() => {
-    loading.value = false;
-  }, 700),
-);
 onUnmounted(() => timers.forEach(clearTimeout));
+
+// AC-013/AC-014: the shelves view's own data, read straight from the server so a new
+// account with no shelves yet sees the empty state and an account with shelves sees them.
+async function loadShelves() {
+  loading.value = true;
+  loadError.value = "";
+  try {
+    const { data, error } = await api.GET("/api/shelves");
+    if (error) {
+      loadError.value = "Something went wrong loading your shelves. Please try again.";
+      return;
+    }
+    shelves.value = (data ?? []).map((shelf) => ({
+      id: shelf.id,
+      name: shelf.name,
+      books: shelf.book_count,
+      added: null,
+      fresh: false,
+    }));
+    syncedAt.value = "just now";
+  } catch {
+    loadError.value = "Something went wrong loading your shelves. Please try again.";
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(loadShelves);
 
 const visible = computed(() => {
   const q = query.value.trim().toLowerCase();
@@ -76,11 +92,7 @@ function say(msg) {
 }
 
 function refresh() {
-  loading.value = true;
-  later(() => {
-    loading.value = false;
-    syncedAt.value = "just now";
-  }, 600);
+  loadShelves();
 }
 
 // AC-010/AC-011/AC-012: create the shelf through the real API. The server is the single
@@ -399,6 +411,27 @@ async function signOut() {
             </span>
           </li>
         </ul>
+
+        <!-- Could not load the shelves -->
+        <div
+          v-else-if="loadError"
+          role="alert"
+          class="mt-2.5 rounded-[12px] border p-5"
+          :style="{ borderColor: lineStrong }"
+        >
+          <h2 class="flex items-center gap-2 text-[16px] font-semibold">
+            <IconAlertCircle class="h-4 w-4" aria-hidden="true" /> Couldn't load your shelves
+          </h2>
+          <p class="mt-1.5 text-[14px] leading-[1.5]" :style="{ color: brand.neutralColor }">
+            {{ loadError }}
+          </p>
+          <Button
+            class="mt-2.5 h-11 rounded-full px-5 text-[14px]"
+            :style="{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, ...ring }"
+            @click="loadShelves"
+            >Try again</Button
+          >
+        </div>
 
         <!-- First use -->
         <div

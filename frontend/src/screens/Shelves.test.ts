@@ -8,7 +8,7 @@ import { getSessionToken, setSessionToken } from "@/lib/api";
 import Shelves from "./Shelves.vue";
 
 vi.mock("@/api/client", () => ({
-  api: { POST: vi.fn() },
+  api: { POST: vi.fn(), GET: vi.fn() },
 }));
 
 async function mountShelves() {
@@ -17,11 +17,13 @@ async function mountShelves() {
     routes: [
       { path: "/shelves", component: Shelves },
       { path: "/sign-in", component: { template: "<div>sign in</div>" } },
+      { path: "/shelf-detail", component: { template: "<div>shelf detail</div>" } },
     ],
   });
   await router.push("/shelves");
   await router.isReady();
   const wrapper = mount(Shelves, { global: { plugins: [router] } });
+  await flushPromises();
   return { wrapper, router };
 }
 
@@ -31,6 +33,12 @@ function findSignOutButton(wrapper: Awaited<ReturnType<typeof mountShelves>>["wr
 
 beforeEach(() => {
   vi.mocked(api.POST).mockReset();
+  vi.mocked(api.GET).mockReset();
+  vi.mocked(api.GET).mockResolvedValue({
+    data: [],
+    error: undefined,
+    response: { status: 200 } as Response,
+  } as never);
   window.localStorage.clear();
 });
 
@@ -41,6 +49,69 @@ function findShelfNameInput(wrapper: Awaited<ReturnType<typeof mountShelves>>["w
 function findCreateForm(wrapper: Awaited<ReturnType<typeof mountShelves>>["wrapper"]) {
   return wrapper.find("form");
 }
+
+describe("Shelves - view my shelves", () => {
+  it("[AC-013] shows my shelves and lets me open one to view its books", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        { id: 1, name: "Reading now", book_count: 4 },
+        { id: 2, name: "Poetry, slow reads", book_count: 0 },
+      ],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+
+    const { wrapper, router } = await mountShelves();
+
+    expect(api.GET).toHaveBeenCalledWith("/api/shelves");
+    expect(wrapper.text()).toContain("Reading now");
+    expect(wrapper.text()).toContain("Poetry, slow reads");
+
+    const row = wrapper.findAll("button").find((b) => b.text().includes("Reading now"))!;
+    await row.trigger("click");
+    await flushPromises();
+
+    expect(router.currentRoute.value.path).toBe("/shelf-detail");
+  });
+
+  it("[AC-014] shows an empty state inviting me to create a shelf when I have none", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+
+    const { wrapper } = await mountShelves();
+
+    expect(wrapper.text()).toContain("Nothing on the shelves yet");
+    expect(wrapper.text()).toContain(
+      "Your account has no shelves. Create one above and it will show up here, newest first, ready for its first book.",
+    );
+  });
+
+  it("[AC-013] shows an error and a retry when the shelves cannot be loaded", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: undefined,
+      error: { code: "server_error", message: "boom" },
+      response: { status: 500 } as Response,
+    } as never);
+
+    const { wrapper } = await mountShelves();
+
+    expect(wrapper.text()).toContain("Couldn't load your shelves");
+
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [{ id: 3, name: "Cookbooks", book_count: 1 }],
+      error: undefined,
+      response: { status: 200 } as Response,
+    } as never);
+    const retry = wrapper.findAll("button").find((b) => b.text() === "Try again")!;
+    await retry.trigger("click");
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Cookbooks");
+  });
+});
 
 describe("Shelves - create a shelf", () => {
   it("[AC-010] creates the shelf with a 1-100 character name and it appears in the list", async () => {

@@ -206,7 +206,11 @@ def _get_owned_book(user: User, id: str) -> Book | None:
         return None
 
 
-@extend_schema(methods=["GET"], operation_id="get_api_shelves", responses=OpenApiTypes.OBJECT)
+@extend_schema(
+    methods=["GET"],
+    operation_id="get_api_shelves",
+    responses={200: ShelfOut(many=True), 401: ErrorOut},
+)
 @extend_schema(
     methods=["POST"],
     operation_id="post_api_shelves",
